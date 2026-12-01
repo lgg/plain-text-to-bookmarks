@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { parse, transform, serialize, decodeInput, MAX_INPUT_BYTES } from './docs/converter.mjs';
 
 const formats = new Set(['text','html','csv','json']);
-const help = 'Usage: text2bookmark [input|-] [-o output|-] [--from text|html|csv|json] [--to html|text|csv|json] [--dedupe] [--sort] [--group none|domain|vk] [--extract]\n';
+const help = 'Usage: text2bookmark [input|-] [-o output|-] [--from text|html|csv|json] [--to html|text|csv|json] [--strict] [--dedupe] [--sort] [--group none|domain|vk] [--extract]\n';
 export async function run(args=process.argv.slice(2), defaults={}) {
   const options={from:'text',to:'html',group:'none',...defaults};
   let input,output, positionalOnly=false;
@@ -19,7 +19,7 @@ export async function run(args=process.argv.slice(2), defaults={}) {
     if(['-o','--output','--from','--to','--group'].includes(a)){
       const val=args[++i];if(val===undefined||val.startsWith('--'))throw new Error('Missing value for '+a);
       if(a==='-o'||a==='--output')output=val;else options[a.slice(2)]=val;
-    }else if(['--dedupe','--sort','--extract'].includes(a)){options[a.slice(2)]=true;}
+    }else if(['--strict','--dedupe','--sort','--extract'].includes(a)){options[a.slice(2)]=true;}
     else if(a.startsWith('-')&&a!=='-')throw new Error('Unknown option: '+a);
     else if(input===undefined)input=a;else throw new Error('Unexpected argument: '+a);
   }
@@ -38,6 +38,7 @@ export async function run(args=process.argv.slice(2), defaults={}) {
     const data=await readFile(input);if(data.length>MAX)throw new Error('Input exceeds 10 MiB');source=decodeInput(data);
   }
   const parsed=parse(source,options.from,options);
+  if(options.strict&&parsed.rejected.length)throw new Error('Rejected '+parsed.rejected.length+' invalid or unsupported records; output not written (--strict)');
   const converted=transform(parsed.entries,options);
   if(!converted.entries.length)throw new Error('No valid bookmarks found');
   const data=serialize(converted.entries,options.to);

@@ -17,3 +17,25 @@ test('Pages assets are local, resolve at a repository subpath, and referenced ID
   assert.doesNotMatch(app,/\.innerHTML\s*=/);
   assert.equal((await readFile(new URL('.nojekyll',root))).length,0);
 });
+
+test('local HTTP server serves correct relative paths, types, and methods',async(t)=>{
+  const {spawn}=await import('node:child_process');
+  const {once}=await import('node:events');
+  const {fileURLToPath}=await import('node:url');
+  const child=spawn(process.execPath,[fileURLToPath(new URL('../scripts/serve.js',import.meta.url))],{env:{...process.env,PORT:'0'},stdio:['ignore','pipe','pipe']});
+  const done=once(child,'exit');
+  t.after(async()=>{if(child.exitCode===null&&child.signalCode===null)child.kill();await done;});
+  let timer;
+  const address=await new Promise((resolve,reject)=>{
+    timer=setTimeout(()=>reject(new Error('Server did not start')),5000);
+    child.once('error',reject);child.once('exit',code=>reject(new Error('Server exited: '+code)));
+    let output='';child.stdout.on('data',chunk=>{output+=chunk;const match=output.match(/http:\/\/127\.0\.0\.1:\d+\//);if(match)resolve(match[0]);});
+  }).finally(()=>clearTimeout(timer));
+  for(const path of ['', 'plain-text-to-bookmarks/','plain-text-to-bookmarks/index.html','plain-text-to-bookmarks/style.css','plain-text-to-bookmarks/app.mjs','plain-text-to-bookmarks/converter.mjs','plain-text-to-bookmarks/theme.js','plain-text-to-bookmarks/icon.svg']){
+    const res=await fetch(address+path);assert.equal(res.status,200,path);assert.equal(res.headers.get('x-content-type-options'),'nosniff');assert.ok((await res.text()).length>0,path);
+  }
+  assert.match((await fetch(address+'plain-text-to-bookmarks/app.mjs',{method:'HEAD'})).headers.get('content-type'),/javascript/);
+  const redirect=await fetch(address+'plain-text-to-bookmarks',{redirect:'manual'});assert.equal(redirect.status,302);assert.equal(redirect.headers.get('location'),'/plain-text-to-bookmarks/');
+  assert.equal((await fetch(address+'missing')).status,404);
+  assert.equal((await fetch(address,{method:'POST'})).status,405);
+});

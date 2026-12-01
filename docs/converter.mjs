@@ -20,7 +20,7 @@ export function decodeInput(bytes){
 export function validURL(value) {
   if (typeof value !== 'string') return null;
   const url = value.trim();
-  if (!/^(?:https?|ftp):\/\/[^/\\]/i.test(url) || /[\u0000-\u0020\u007f\\<>"\x60]/u.test(url)) return null;
+  if (!/^(?:https?|ftp):\/\/[^/\\]/i.test(url) || /[\s\u0000-\u0020\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\uD800-\uDFFF\\<>"\x60]/u.test(url)) return null;
   try {
     if (url.slice(url.indexOf('://')+3).split(/[/?#]/,1)[0].includes('@')) return null;
     const parsed = new URL(url);
@@ -44,6 +44,9 @@ function entry(url, title, folder = []) {
   const clean = validURL(url);
   if (!clean || (title != null && typeof title !== 'string')) return null;
   if (!Array.isArray(folder) || folder.length>100 || folder.some(x=>typeof x!=='string')) return null;
+  // Avoid silent replacement of NUL or unpaired UTF-16 surrogates during export.
+  const invalidText=/[\u0000\uD800-\uDFFF]/u;
+  if ((typeof title==='string'&&invalidText.test(title))||folder.some(x=>invalidText.test(x))) return null;
   return {url:clean, title:typeof title === 'string' && title.trim() ? title.trim() : clean,
     folder:folder.filter(x=>x.trim()).map(x=>x.trim())};
 }
@@ -222,7 +225,9 @@ export function vkFolder(url) {
   try {
     const u=new URL(url);
     if(!['vk.com','www.vk.com','m.vk.com','vk.ru','www.vk.ru','m.vk.ru'].includes(u.hostname.toLowerCase()))return null;
-    const match=u.pathname.match(/^\/wall(-?\d+)_\d+\/?$/) || (u.searchParams.get('w')||u.searchParams.get('z')||'').match(/^wall(-?\d+)_\d+(?:\/|$)/);
+    if(!['http:','https:'].includes(u.protocol))return null;
+    const pattern=/^wall(-?\d+)_\d+(?:\/|$)/;
+    const match=u.pathname.match(/^\/wall(-?\d+)_\d+\/?$/) || (u.searchParams.get('w')||'').match(pattern) || (u.searchParams.get('z')||'').match(pattern);
     return match?'vk '+match[1]:null;
   }catch{return null;}
 }
@@ -240,7 +245,15 @@ export function transform(entries,{dedupe=false,sort=false,group='none'}={}) {
     }
     result.push(item);
   }
-  if(sort)result.sort((a,b)=>a.folder.join('/').localeCompare(b.folder.join('/'))||a.title.localeCompare(b.title)||a.url.localeCompare(b.url));
+  if(sort)result.sort((a,b)=>{
+    for(let i=0;i<Math.min(a.folder.length,b.folder.length);i++){
+      const order=a.folder[i].localeCompare(b.folder[i]);
+      if(order)return order;
+      // Distinguish canonically equivalent but different folder names.
+      if(a.folder[i]!==b.folder[i])return a.folder[i]<b.folder[i]?-1:1;
+    }
+    return a.folder.length-b.folder.length||a.title.localeCompare(b.title)||a.url.localeCompare(b.url);
+  });
   return {entries:result,duplicates};
 }
 export function toHTML(entries,{title='Bookmarks',timestamp=Math.floor(Date.now()/1000)}={}) {
