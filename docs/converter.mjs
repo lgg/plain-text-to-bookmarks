@@ -111,8 +111,12 @@ function* htmlTokens(s){
       const end=s.indexOf('-->',i+4);i=end<0?s.length:end+3;continue;
     }
     const j=tagEnd(s,i+1);
-    if(j===s.length)break;
-    if(s[j]==='<'){i=j;continue;}
+    if(j===s.length||s[j]==='<'){
+      // Report a truncated anchor opening instead of silently losing a record.
+      if(/^<\s*a(?=[\s/>]|$)/i.test(s.slice(i,j)))yield null;
+      if(j===s.length)break;
+      i=j;continue;
+    }
     const token=s.slice(i,j+1);i=j+1;yield token;
     if(/^<\s*plaintext(?=[\s/>])/i.test(token))break;
     const raw=token.match(/^<\s*(script|style|textarea|title|iframe|xmp|noembed|noframes|noscript)(?=[\s/>])/i);
@@ -137,6 +141,10 @@ export function parseHTML(input) {
   function rejectCapture(){if(capture?.name==='a'){countRecord(entries,rejected);rejected.push(entries.length+rejected.length+1);}capture=null;}
   const tokens=htmlTokens(String(input));
   for(const token of tokens){
+    if(token===null){
+      if(!rawTag&&!templateDepth){rejectCapture();countRecord(entries,rejected);rejected.push(entries.length+rejected.length+1);}
+      continue;
+    }
     if(token.startsWith('<!--')) continue;
     const tag=token.match(/^<\s*(\/?)\s*([a-z][\w:-]*)(?=[\s/>])/i);
     if(!tag){if(capture&&!rawTag&&!templateDepth)capture.text+=token;continue;}

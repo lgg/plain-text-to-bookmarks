@@ -17,7 +17,7 @@ export async function run(args=process.argv.slice(2), defaults={}) {
     if(a==='--help'||a==='-h'){process.stdout.write(help);return 0;}
     if(a==='--version'||a==='-v'){process.stdout.write('2.0.0\n');return 0;}
     if(['-o','--output','--from','--to','--group'].includes(a)){
-      const val=args[++i];if(val===undefined||val.startsWith('--'))throw new Error('Missing value for '+a);
+      const val=args[++i];if(!val||(val.startsWith('-')&&val!=='-'))throw new Error('Missing value for '+a);
       if(a==='-o'||a==='--output')output=val;else options[a.slice(2)]=val;
     }else if(['--strict','--dedupe','--sort','--extract'].includes(a)){options[a.slice(2)]=true;}
     else if(a.startsWith('-')&&a!=='-')throw new Error('Unknown option: '+a);
