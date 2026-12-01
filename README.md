@@ -2,7 +2,7 @@
 
 Convert text links to browser bookmarks and back — locally, without uploads or dependencies.
 
-**[Online tool](https://lgg.github.io/plain-text-to-bookmarks/)** · [Русский](README-ru.md)
+**[Online tool](https://lgg.github.io/plain-text-to-bookmarks/)** (Pages activation pending) · [Русский](README-ru.md)
 
 - TXT, Netscape bookmarks HTML, CSV and JSON import/export
 - Duplicate removal, sorting, domain grouping and VK post grouping
