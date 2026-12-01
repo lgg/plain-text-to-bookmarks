@@ -57,13 +57,13 @@ export function parseText(input, extract = false) {
     i=end+(source[end]==='\r'&&source[end+1]==='\n'?2:1);
     if(!line)continue;
     countRecord(entries,rejected);
-    const [url,...title]=line.split('\t');
-    const exact=entry(url,title.join('\t'));
+    const tab=line.indexOf('\t');
+    const exact=tab<0?entry(line):entry(line.slice(0,tab),line.slice(tab+1));
     if(exact){entries.push(exact);continue;}
     if (extract) {
       const matches=line.matchAll(/(?:https?|ftp):\/\/[^\s<>"']+/gi);
       let count=0;
-      for (const match of matches) {
+      for (const [match] of matches) {
         let tail=match.length;
         while(tail&&'.,;!?'.includes(match[tail-1]))tail--;
         let url=match.slice(0,tail);
