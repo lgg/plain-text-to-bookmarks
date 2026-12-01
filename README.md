@@ -1,10 +1,26 @@
-# Plain Text to Bookmarks
+<div align="center">
 
-**Current version: 2.1.0**
+<img src="docs/icon.svg" width="88" height="88" alt="Plain Text to Bookmarks logo">
 
-Convert text links to browser bookmarks and back — locally, without uploads or dependencies.
+<h1>Plain Text to Bookmarks</h1>
 
-**[Online tool](https://lgg.github.io/plain-text-to-bookmarks/)** · [Русский](README-ru.md)
+**From links to bookmarks. And back.**
+
+Convert links and bookmarks between TXT, HTML, CSV and JSON.  
+Locally, without uploads or runtime dependencies.
+
+[![Open app](https://img.shields.io/badge/OPEN%20APP-6254d9?style=for-the-badge&logo=googlechrome&logoColor=white)](https://lgg.github.io/plain-text-to-bookmarks/)
+
+![Version v2.1.0](https://img.shields.io/badge/version-v2.1.0-6254d9)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Platform browser and CLI](https://img.shields.io/badge/platform-browser%20%2B%20CLI-6254d9)
+![Runtime dependencies 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
+
+[Features](#features) · [Web app](#web-app) · [CLI](#cli) · [Formats](#formats-and-data-preservation) · [Development](#development) · [Русский](README-ru.md)
+
+</div>
+
+---
 
 ## Features
 

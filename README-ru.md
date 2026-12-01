@@ -1,10 +1,26 @@
-# Plain Text to Bookmarks
+<div align="center">
 
-**Текущая версия: 2.1.0**
+<img src="docs/icon.svg" width="88" height="88" alt="Plain Text to Bookmarks logo">
 
-Конвертация ссылок в закладки браузера и обратно. Все данные обрабатываются локально, без отправки на сервер и сторонних зависимостей.
+<h1>Plain Text to Bookmarks</h1>
 
-**[Онлайн-инструмент](https://lgg.github.io/plain-text-to-bookmarks/)** · [English](README.md)
+**Из ссылок в закладки. И обратно.**
+
+Конвертация ссылок и закладок в TXT, HTML, CSV и JSON.  
+Локально, без отправки данных и сторонних зависимостей.
+
+[![Открыть приложение](https://img.shields.io/badge/%D0%9E%D0%A2%D0%9A%D0%A0%D0%AB%D0%A2%D0%AC%20%D0%9F%D0%A0%D0%98%D0%9B%D0%9E%D0%96%D0%95%D0%9D%D0%98%D0%95-6254d9?style=for-the-badge&logo=googlechrome&logoColor=white)](https://lgg.github.io/plain-text-to-bookmarks/)
+
+![Version v2.1.0](https://img.shields.io/badge/version-v2.1.0-6254d9)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Platform browser and CLI](https://img.shields.io/badge/platform-browser%20%2B%20CLI-6254d9)
+![Runtime dependencies 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
+
+[Возможности](#возможности) · [Веб-приложение](#веб-приложение) · [CLI](#cli) · [Форматы](#форматы-и-сохранение-данных) · [Разработка](#разработка) · [English](README.md)
+
+</div>
+
+---
 
 ## Возможности
 
