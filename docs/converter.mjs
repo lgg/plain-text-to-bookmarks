@@ -64,9 +64,11 @@ export function parseText(input, extract = false) {
     const tab=line.indexOf('\t');
     const exact=tab<0?entry(line):entry(line.slice(0,tab),line.slice(tab+1));
     if(exact){entries.push(exact);continue;}
+    // Do not recover a URL while silently discarding an invalid explicit title.
+    if(tab>=0&&validURL(line.slice(0,tab))){rejected.push(lineNumber);continue;}
     if (extract) {
-      const matches=line.matchAll(/(?:https?|ftp):\/\/[^\s<>"']+/gi);
-      let count=0;
+      const matches=line.matchAll(/(?:https?|ftp):\/\/[^\s<>"']*/gi);
+      let count=0,invalid=false;
       for (const [match] of matches) {
         let tail=match.length;
         while(tail&&'.,;!?'.includes(match[tail-1]))tail--;
@@ -79,9 +81,9 @@ export function parseText(input, extract = false) {
         let end=url.length;
         while(end&&balance[url[end-1]]>0){balance[url[end-1]]--;end--;}
         url=url.slice(0,end);
-        const item=entry(url); if(item){countRecord(entries,rejected);entries.push(item);count++;}
+        const item=entry(url); if(item){countRecord(entries,rejected);entries.push(item);count++;}else invalid=true;
       }
-      if(!count) rejected.push(lineNumber);
+      if(!count||invalid){countRecord(entries,rejected);rejected.push(lineNumber);}
     } else rejected.push(lineNumber);
   }
   return {entries,rejected};

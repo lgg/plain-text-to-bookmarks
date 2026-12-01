@@ -50,3 +50,6 @@ test('VK checks protocol and falls back from unrelated w parameter to z',()=>{as
 
 test('ignore misleading tag names ending with punctuation',()=>{const r=parseHTML('<DL><a- href="https://bad.example">not an anchor</a-><a: href="https://bad.example">not an anchor</a:><A HREF="https://good.example">yes</A></DL>');assert.deepEqual(r.entries.map(x=>x.url),['https://good.example']);});
 test('CSV preserves CRLF and CR inside quoted metadata',()=>{const entries=[{url:'https://a.com',title:'One\r\nTwo\rThree',folder:['Line\r\nBreak']}];assert.deepEqual(parseCSV(serialize(entries,'csv')).entries,entries);});
+
+test('extraction reports lines with both valid and invalid URL candidates',()=>{const r=parseText('See https://a.com and https://[bad]\nhttps://b.com',true);assert.deepEqual(r.entries.map(x=>x.url),['https://a.com','https://b.com']);assert.deepEqual(r.rejected,[1]);assert.deepEqual(parseText('See https://a.com and https://',true).rejected,[1]);});
+test('extraction does not silently replace invalid explicit titles',()=>{const r=parseText('https://a.com\tbad\u0000title\nhttps://b.com\tGood',true);assert.deepEqual(r.rejected,[1]);assert.deepEqual(r.entries.map(x=>x.title),['Good']);});
