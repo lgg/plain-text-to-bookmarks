@@ -1,28 +1,15 @@
-# Built-in VK faves converter
+# VK bookmarks (legacy)
 
-## Info
+The original 2017 VK extraction instructions depended on jQuery and an old VK page layout. They are no longer recommended; the current VK interface has not been verified.
 
-This manual will help you to import you VK faves(aka vk bookmarks) to browser bookmarks sorted by group/user id
+If you already have VK post URLs, paste them into the online tool and choose **VK posts by owner ID**, or run:
 
-## Parse VK faves links
-
-* go to [https://vk.com/fave?section=likes_posts](https://vk.com/fave?section=likes_posts)
-* press `end` button on your keyboard as much as you want/can
-* go to your browser's console (e.g. in Chrome - press `F12`)
-* inject jquery
-    * e.g. `var script = document.createElement('script');script.src = "https://ajax.googleapis.com/ajax/libs/jquery/2.2.0/jquery.min.js";document.getElementsByTagName('head')[0].appendChild(script);`
-* use this code to COPY all bookmarks links to your clipboard
-
-```
-var links = '';
-$('.post_link').each(function() {
-    links += 'https://vk.com' + $(this).attr('href') + '\n';
-});
-copy(links);
+```sh
+text2bookmark links.txt --group vk -o vk-bookmarks.html
 ```
 
-## Create bookmarks.html
+Supported forms include `https://vk.com/wall-123_456`, `https://m.vk.com/wall123_456`, and `https://vk.com/feed?w=wall-123_456`. Other valid links go into Other.
 
-* paste copied links in `links.txt`
-* run `npm run vk`
-* import created file from `/output/` folder to your browser
+To collect URLs, use VK's own copy-link/share action on saved posts. No automatic scraping or external scripts are required. The old extraction workflow remains in Git history.
+
+See [issue #1](https://github.com/lgg/plain-text-to-bookmarks/issues/1) for the original migration-site idea.

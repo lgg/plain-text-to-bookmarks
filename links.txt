@@ -1,2 +1,2 @@
-place links here
-one link per line
+https://example.com/
+https://github.com/

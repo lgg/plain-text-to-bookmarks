@@ -1,11 +1,21 @@
 {
   "name": "plain-text-to-bookmarks",
-  "version": "1.0.0",
-  "description": "Converts plain text to .html bookmarks list, ready for importing to browsers",
-  "main": "text2bookmarks.js",
+  "version": "2.0.0",
+  "description": "Convert text and browser bookmarks locally in your browser or terminal.",
+  "type": "module",
+  "main": "./docs/converter.mjs",
+  "exports": "./docs/converter.mjs",
+  "bin": {
+    "text2bookmark": "./cli.js"
+  },
   "scripts": {
+    "text": "node text2bookmarks.js",
     "vk": "node vkfaves2bookmarks.js",
-    "text": "node text2bookmarks.js"
+    "test": "node --test",
+    "serve": "node scripts/serve.js"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "repository": {
     "type": "git",
@@ -13,20 +23,15 @@
   },
   "keywords": [
     "bookmarks",
-    "plain",
-    "text",
-    "bookmark",
-    "vk",
-    "faves",
-    "vk",
-    "faves",
-    "vk",
-    "bookmarks"
+    "converter",
+    "cli",
+    "netscape",
+    "vk"
   ],
   "author": "lgg",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/lgg/plain-text-to-bookmarks/issues"
   },
-  "homepage": "https://github.com/lgg/plain-text-to-bookmarks#readme"
+  "homepage": "https://lgg.github.io/plain-text-to-bookmarks/"
 }

@@ -1,2 +1,2 @@
-var text2bookmarks = require('./lib/text2bookmarks');
-module['exports'] = text2bookmarks;
+import { main } from './cli.js';
+await main({input:'links.txt',output:'output/bookmarks.html'});
