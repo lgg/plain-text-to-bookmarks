@@ -2,7 +2,7 @@
 
 Convert text links to browser bookmarks and back — locally, without uploads or dependencies.
 
-**[Online tool](https://lgg.github.io/plain-text-to-bookmarks/)** (Pages activation pending) · [Русский](README-ru.md)
+**[Online tool](https://lgg.github.io/plain-text-to-bookmarks/)** · [Русский](README-ru.md)
 
 - TXT, Netscape bookmarks HTML, CSV and JSON import/export
 - Duplicate removal, sorting, domain grouping and VK post grouping
@@ -31,6 +31,6 @@ npm test
 npm run serve
 ```
 
-Open http://127.0.0.1:8080/ (or set the PORT environment variable if it is occupied). The local server also supports the `/plain-text-to-bookmarks/` project path. Deploy the `docs/` directory on GitHub Pages (Settings → Pages → Deploy from a branch → master → /docs).
+Open http://127.0.0.1:8080/ (or set the PORT environment variable if it is occupied). The local server also supports the `/plain-text-to-bookmarks/` project path. GitHub Pages is enabled. Both `master` → `/docs` (direct app) and `master` → `/ (root)` (automatic redirect to `/docs/`) are supported.
 
 [VK bookmarks (legacy)](vkfaves2bookmarks.md) · [MIT](LICENSE)

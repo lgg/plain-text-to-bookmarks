@@ -2,7 +2,7 @@
 
 Конвертация ссылок в закладки браузера и обратно. Все данные обрабатываются локально.
 
-**[Онлайн-инструмент](https://lgg.github.io/plain-text-to-bookmarks/)** (ожидает включения Pages) · [English](README.md)
+**[Онлайн-инструмент](https://lgg.github.io/plain-text-to-bookmarks/)** · [English](README.md)
 
 Поддерживаются TXT, HTML-закладки, CSV, JSON, удаление дубликатов, группировка по домену и ID автора VK, сортировка, предпросмотр, светлая и тёмная темы.
 
@@ -29,6 +29,6 @@ npm test
 npm run serve
 ```
 
-Локальный сервер: http://127.0.0.1:8080/ (если порт занят, задайте переменную PORT). Для публикации: Settings → Pages → Deploy from a branch → master → /docs.
+Локальный сервер: http://127.0.0.1:8080/ (если порт занят, задайте переменную PORT). GitHub Pages включён. Поддерживаются оба варианта публикации: master → /docs (прямое открытие приложения) и master → / (root) (автоматический переход в /docs/).
 
 [Режим VK (legacy)](vkfaves2bookmarks.md) · [MIT](LICENSE)

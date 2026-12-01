@@ -39,3 +39,12 @@ test('local HTTP server serves correct relative paths, types, and methods',async
   assert.equal((await fetch(address+'missing')).status,404);
   assert.equal((await fetch(address,{method:'POST'})).status,405);
 });
+
+test('root Pages publication redirects to the real application without JavaScript',async()=>{
+  const html=await readFile(new URL('../index.html',root),'utf8');
+  assert.match(html,/<meta http-equiv="refresh" content="0; url=\.\/docs\/">/);
+  assert.match(html,/<a href="\.\/docs\/">/);
+  assert.doesNotMatch(html,/<script\b/i);
+  assert.match(await readFile(new URL('index.html',root),'utf8'),/src="app\.mjs"/);
+  assert.equal((await readFile(new URL('../.nojekyll',root))).length,0);
+});
