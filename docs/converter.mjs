@@ -1,5 +1,22 @@
 // Shared, dependency-free converter for browsers and Node.js.
 const protocols = new Set(['http:', 'https:', 'ftp:']);
+export const MAX_INPUT_BYTES=10*1024*1024;
+const MAX_RECORDS=100000;
+const MAX_CSV_CELLS=500000;
+function limit(message,code='RECORD_LIMIT'){
+  const error=new Error(message);error.code=code;throw error;
+}
+function countRecord(entries,rejected){
+  if(entries.length+rejected.length>=MAX_RECORDS)limit('Input exceeds 100,000 records');
+}
+// UTF-8 by default, UTF-16 only when explicitly identified by its BOM.
+export function decodeInput(bytes){
+  if(bytes.byteLength>MAX_INPUT_BYTES)limit('Input exceeds 10 MiB','INPUT_LIMIT');
+  const data=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+  const encoding=data[0]===0xff&&data[1]===0xfe?'utf-16le':data[0]===0xfe&&data[1]===0xff?'utf-16be':'utf-8';
+  try{return new TextDecoder(encoding,{fatal:true}).decode(data);}
+  catch{limit('Invalid input encoding; use UTF-8 or UTF-16 with BOM','ENCODING');}
+}
 export function validURL(value) {
   if (typeof value !== 'string') return null;
   const url = value.trim();
@@ -31,12 +48,20 @@ function entry(url, title, folder = []) {
 }
 export function parseText(input, extract = false) {
   const entries = [], rejected = [];
-  String(input).replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).forEach((raw,i)=>{
-    const line=raw.trim(); if (!line) return;
+  const source=String(input).replace(/^\uFEFF/,'');
+  let i=0,lineNumber=0;
+  while(i<source.length){
+    let end=i;
+    while(end<source.length&&source[end]!=='\r'&&source[end]!=='\n')end++;
+    const line=source.slice(i,end).trim();lineNumber++;
+    i=end+(source[end]==='\r'&&source[end+1]==='\n'?2:1);
+    if(!line)continue;
+    countRecord(entries,rejected);
+    const [url,...title]=line.split('\t');
+    const exact=entry(url,title.join('\t'));
+    if(exact){entries.push(exact);continue;}
     if (extract) {
-      const exact=entry(line);
-      if(exact){entries.push(exact);return;}
-      const matches=line.match(/(?:https?|ftp):\/\/[^\s<>"']+/gi) || [];
+      const matches=line.matchAll(/(?:https?|ftp):\/\/[^\s<>"']+/gi);
       let count=0;
       for (const match of matches) {
         let tail=match.length;
@@ -50,15 +75,11 @@ export function parseText(input, extract = false) {
         let end=url.length;
         while(end&&balance[url[end-1]]>0){balance[url[end-1]]--;end--;}
         url=url.slice(0,end);
-        const item=entry(url); if(item){entries.push(item);count++;}
+        const item=entry(url); if(item){countRecord(entries,rejected);entries.push(item);count++;}
       }
-      if(!count) rejected.push(i+1);
-    } else {
-      const [url,...title]=line.split('\t');
-      const item=entry(url,title.join('\t'));
-      if(item) entries.push(item); else rejected.push(i+1);
-    }
-  });
+      if(!count) rejected.push(lineNumber);
+    } else rejected.push(lineNumber);
+  }
   return {entries,rejected};
 }
 // Scan once; never instantiate a DOM or execute/load imported markup.
@@ -95,6 +116,7 @@ export function parseHTML(input) {
   const entries=[], rejected=[], stack=[], folders=[];
   let folderChars=0,expanded=0;
   let pending=null, capture=null, rawTag=null;
+  function rejectCapture(){if(capture?.name==='a'){countRecord(entries,rejected);rejected.push(entries.length+rejected.length+1);}capture=null;}
   const tokens=htmlTokens(String(input));
   for(const token of tokens){
     if(token.startsWith('<!--')) continue;
@@ -105,6 +127,7 @@ export function parseHTML(input) {
     if(!closing&&['script','style','textarea','title','iframe','xmp','noembed','noframes','template','noscript'].includes(name)){rawTag=name;continue;}
     if(name==='h3'||name==='a'){
       if(!closing){
+        rejectCapture();
         const attrs=token.slice(tag[0].length,-1);
         let href='';
         for(const attr of attrs.matchAll(/([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g)){
@@ -116,6 +139,7 @@ export function parseHTML(input) {
         const title=decodeHTML(capture.text);
         if(name==='h3')pending=title.trim();
         else {
+          countRecord(entries,rejected);
           const item=entry(capture.url,title,folders);
           if(item){
             expanded+=folderChars+item.url.length+item.title.length+folders.length*8+32;
@@ -126,17 +150,21 @@ export function parseHTML(input) {
         capture=null;
       }
     }else if(name==='dl'&&!closing){
+      rejectCapture();
+      if(stack.length>=100000)limit('HTML structure exceeds 100,000 nested lists');
       stack.push(!!pending);
       if(pending){folders.push(pending);folderChars+=pending.length;}
       pending=null;
-    }else if(name==='dl'&&closing){if(stack.pop())folderChars-=folders.pop().length;pending=null;}
-    else if(name==='dt'&&!closing){pending=null;capture=null;}
+    }else if(name==='dl'&&closing){rejectCapture();if(stack.pop())folderChars-=folders.pop().length;pending=null;}
+    else if(name==='dt'&&!closing){pending=null;rejectCapture();}
   }
+  rejectCapture();
   return {entries,rejected};
 }
 export function parseJSON(input) {
   const data=JSON.parse(String(input).replace(/^\uFEFF/,''));
   if(!Array.isArray(data))throw new Error('Expected a JSON array');
+  if(data.length>MAX_RECORDS)limit('Input exceeds 100,000 records');
   const entries=[],rejected=[];
   data.forEach((value,i)=>{
     const item=typeof value==='string'?entry(value):value&&typeof value==='object'?entry(value.url,value.title,value.folder):null;
@@ -146,9 +174,9 @@ export function parseJSON(input) {
 }
 export function csvRows(input) {
   const s=String(input).replace(/^\uFEFF/,''); const rows=[];
-  let row=[],field='',quoted=false,closed=false;
-  function endField(){row.push(field);field='';closed=false;}
-  function endRow(){endField();rows.push(row);row=[];}
+  let row=[],field='',quoted=false,closed=false,cells=0;
+  function endField(){if(++cells>MAX_CSV_CELLS||row.length>=128)limit('CSV exceeds cell or column limit');row.push(field);field='';closed=false;}
+  function endRow(){if(rows.length>=MAX_RECORDS+1)limit('CSV exceeds 100,000 records');endField();rows.push(row);row=[];}
   for(let i=0;i<s.length;i++){
     const c=s[i];
     if(quoted){if(c==='"'){if(s[i+1]==='"'){field+='"';i++;}else{quoted=false;closed=true;}}else field+=c;continue;}
@@ -181,6 +209,8 @@ export function parseCSV(input) {
   return {entries,rejected};
 }
 export function parse(input,format='text',options={}) {
+  if(typeof input!=='string')throw new TypeError('Expected text input');
+  if(input.length>MAX_INPUT_BYTES||new TextEncoder().encode(input).byteLength>MAX_INPUT_BYTES)limit('Input exceeds 10 MiB','INPUT_LIMIT');
   if(format==='text')return parseText(input,options.extract);
   if(format==='html')return parseHTML(input);
   if(format==='json')return parseJSON(input);

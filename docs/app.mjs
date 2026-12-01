@@ -1,8 +1,8 @@
-import { parse, transform, serialize } from './converter.mjs';
+import { parse, transform, serialize, decodeInput, MAX_INPUT_BYTES } from './converter.mjs';
 const $=id=>document.getElementById(id);
 const dict={
- en:{converter:'Converter',language:'Language',theme:'Theme',auto:'Auto',light:'Light',dark:'Dark',eyebrow:'FREE · OPEN SOURCE · LOCAL',heading:'Your links, organized.',subtitle:'Turn a list of links into browser bookmarks — or convert them back. No uploads, no accounts.',input:'Input',output:'Output',preview:'Preview',example:'Example',clear:'Clear',inputFormat:'Input format',outputFormat:'Output format',text:'Plain text',html:'Bookmarks HTML',paste:'Paste your links or file contents',upload:'Choose file',hint:'One URL per line; optional title after a tab.',hintOther:'Paste contents or choose a file.',local:'LOCAL',dedupe:'Remove duplicates within folders',sort:'Sort alphabetically',extract:'Extract URLs from text',group:'Grouping',keep:'Keep original folders',domain:'By domain',vk:'VK posts by owner ID',download:'Download',copy:'Copy output',empty:'Add some links to see your bookmarks here.',privacy:'Your data stays in your browser.',source:'Source code · MIT',stats:(n,d)=>n+' bookmarks · '+d+' duplicates removed',invalid:n=>n+' invalid or unsupported entries skipped.',error:'Unable to parse the input. Check the format.',large:'File or input is too large (10 MiB limit).',more:n=>'Showing first 100 of '+n+' bookmarks.',copied:'Copied to clipboard.',copyError:'Clipboard unavailable. Use Download instead.',downloaded:'Download requested.',downloadError:'Could not prepare the download.',loading:'Reading file…',noLinks:'No valid bookmarks found.',expanded:'The imported folder structure expands beyond the 32 MiB safety limit.',csvWarning:'CSV prefixes potentially dangerous formula-like titles with an apostrophe. Use JSON for exact titles.',flatWarning:'Plain text exports URLs only, without titles or folders.'},
- ru:{converter:'Конвертер',language:'Язык',theme:'Тема',auto:'Авто',light:'Светлая',dark:'Тёмная',eyebrow:'БЕСПЛАТНО · OPEN SOURCE · ЛОКАЛЬНО',heading:'Все ссылки по полочкам.',subtitle:'Превращайте списки ссылок в закладки браузера и обратно. Без загрузки данных и регистрации.',input:'Ввод',output:'Результат',preview:'Предпросмотр',example:'Пример',clear:'Очистить',inputFormat:'Формат ввода',outputFormat:'Формат вывода',text:'Обычный текст',html:'HTML-закладки',paste:'Вставьте ссылки или содержимое файла',upload:'Выбрать файл',hint:'Одна ссылка на строку; название после табуляции.',hintOther:'Вставьте содержимое или выберите файл.',local:'ЛОКАЛЬНО',dedupe:'Удалить дубликаты внутри папок',sort:'Сортировать по алфавиту',extract:'Извлечь ссылки из текста',group:'Группировка',keep:'Сохранить исходные папки',domain:'По домену',vk:'Посты VK по ID автора',download:'Скачать',copy:'Копировать',empty:'Добавьте ссылки для предпросмотра закладок.',privacy:'Ваши данные остаются в браузере.',source:'Исходный код · MIT',stats:(n,d)=>'Закладок: '+n+' · Дубликатов удалено: '+d,invalid:n=>'Пропущено некорректных записей: '+n+'.',error:'Не удалось разобрать данные. Проверьте формат.',large:'Файл или текст слишком большой (лимит 10 МиБ).',more:n=>'Показаны первые 100 из '+n+' закладок.',copied:'Скопировано в буфер обмена.',copyError:'Буфер недоступен. Используйте скачивание.',downloaded:'Скачивание запрошено.',downloadError:'Не удалось подготовить файл.',loading:'Чтение файла…',noLinks:'Не найдено корректных закладок.',expanded:'Развёрнутая структура папок превышает безопасный лимит 32 МиБ.',csvWarning:'CSV добавляет апостроф к потенциально опасным названиям-формулам. Для точных названий используйте JSON.',flatWarning:'Текстовый экспорт содержит только URL, без названий и папок.'}
+ en:{converter:'Converter',language:'Language',theme:'Theme',auto:'Auto',light:'Light',dark:'Dark',eyebrow:'FREE · OPEN SOURCE · LOCAL',heading:'Your links, organized.',subtitle:'Turn a list of links into browser bookmarks — or convert them back. No uploads, no accounts.',input:'Input',output:'Output',preview:'Preview',example:'Example',clear:'Clear',inputFormat:'Input format',outputFormat:'Output format',text:'Plain text',html:'Bookmarks HTML',paste:'Paste your links or file contents',upload:'Choose file',hint:'One URL per line; optional title after a tab.',hintOther:'Paste contents or choose a file.',local:'LOCAL',dedupe:'Remove duplicates within folders',sort:'Sort alphabetically',extract:'Extract URLs from text',group:'Grouping',keep:'Keep original folders',domain:'By domain',vk:'VK posts by owner ID',download:'Download',copy:'Copy output',empty:'Add some links to see your bookmarks here.',privacy:'Your data stays in your browser.',source:'Source code · MIT',stats:(n,d)=>n+' bookmarks · '+d+' duplicates removed',invalid:n=>n+' invalid or unsupported entries skipped.',error:'Unable to parse the input. Check the format.',large:'File or input is too large (10 MiB limit).',more:n=>'Showing first 100 of '+n+' bookmarks.',copied:'Copied to clipboard.',copyError:'Clipboard unavailable. Use Download instead.',downloaded:'Download requested.',downloadError:'Could not prepare the download.',loading:'Reading file…',noLinks:'No valid bookmarks found.',expanded:'The imported folder structure expands beyond the 32 MiB safety limit.',records:'Too many records or CSV columns/cells (maximum 100,000 records, 128 columns, 500,000 cells).',encoding:'Unsupported or damaged file encoding. Save it as UTF-8 or UTF-16 with BOM.',csvWarning:'CSV prefixes potentially dangerous formula-like titles with an apostrophe. Use JSON for exact titles.',flatWarning:'Plain text exports URLs only, without titles or folders.'},
+ ru:{converter:'Конвертер',language:'Язык',theme:'Тема',auto:'Авто',light:'Светлая',dark:'Тёмная',eyebrow:'БЕСПЛАТНО · OPEN SOURCE · ЛОКАЛЬНО',heading:'Все ссылки по полочкам.',subtitle:'Превращайте списки ссылок в закладки браузера и обратно. Без загрузки данных и регистрации.',input:'Ввод',output:'Результат',preview:'Предпросмотр',example:'Пример',clear:'Очистить',inputFormat:'Формат ввода',outputFormat:'Формат вывода',text:'Обычный текст',html:'HTML-закладки',paste:'Вставьте ссылки или содержимое файла',upload:'Выбрать файл',hint:'Одна ссылка на строку; название после табуляции.',hintOther:'Вставьте содержимое или выберите файл.',local:'ЛОКАЛЬНО',dedupe:'Удалить дубликаты внутри папок',sort:'Сортировать по алфавиту',extract:'Извлечь ссылки из текста',group:'Группировка',keep:'Сохранить исходные папки',domain:'По домену',vk:'Посты VK по ID автора',download:'Скачать',copy:'Копировать',empty:'Добавьте ссылки для предпросмотра закладок.',privacy:'Ваши данные остаются в браузере.',source:'Исходный код · MIT',stats:(n,d)=>'Закладок: '+n+' · Дубликатов удалено: '+d,invalid:n=>'Пропущено некорректных записей: '+n+'.',error:'Не удалось разобрать данные. Проверьте формат.',large:'Файл или текст слишком большой (лимит 10 МиБ).',more:n=>'Показаны первые 100 из '+n+' закладок.',copied:'Скопировано в буфер обмена.',copyError:'Буфер недоступен. Используйте скачивание.',downloaded:'Скачивание запрошено.',downloadError:'Не удалось подготовить файл.',loading:'Чтение файла…',noLinks:'Не найдено корректных закладок.',expanded:'Развёрнутая структура папок превышает безопасный лимит 32 МиБ.',records:'Слишком много записей или ячеек CSV (до 100 000 записей, 128 столбцов, 500 000 ячеек).',encoding:'Кодировка файла не поддерживается или повреждена. Сохраните его в UTF-8 или UTF-16 с BOM.',csvWarning:'CSV добавляет апостроф к потенциально опасным названиям-формулам. Для точных названий используйте JSON.',flatWarning:'Текстовый экспорт содержит только URL, без названий и папок.'}
 };
 const readPref=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const savePref=(key,value)=>{try{localStorage.setItem(key,value);}catch{}};
@@ -10,12 +10,13 @@ let lang=readPref('bookmarks-language',navigator.language.toLowerCase().startsWi
 if(!Object.hasOwn(dict,lang))lang='en';
 let theme=readPref('bookmarks-theme','auto');
 if(!['auto','light','dark'].includes(theme))theme='auto';
-const MAX=10*1024*1024;
+const MAX=MAX_INPUT_BYTES;
 let entries=[],revision=0,fileRequest=0,loading=false;
 const t=key=>dict[lang][key];
 function setTheme(){if(theme==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;$('theme').value=theme;}
 function translate(){document.documentElement.lang=lang;$('language').value=lang;document.querySelectorAll('[data-i]').forEach(el=>{el.textContent=t(el.dataset.i);});document.querySelectorAll('[data-label]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.label)));document.title=lang==='ru'?'Конвертер закладок':'Plain Text to Bookmarks';}
 function status(message=''){$('status').textContent=message;}
+function errorMessage(error){return t(({EXPANSION_LIMIT:'expanded',RECORD_LIMIT:'records',INPUT_LIMIT:'large',ENCODING:'encoding'})[error?.code]||'error');}
 function render(){
   clearTimeout(timer);
   const rev=++revision;status();entries=[];$('results').replaceChildren();$('notice').hidden=true;$('more').hidden=true;
@@ -23,7 +24,7 @@ function render(){
   let rejected=0,duplicates=0,notice=[];
   const input=$('source').value;
   try{
-    if(input.length>MAX||new Blob([input]).size>MAX)throw new RangeError();
+    if(input.length>MAX)throw Object.assign(new Error('Input too large'),{code:'INPUT_LIMIT'});
     if(input.trim()){
       const parsed=parse(input,$('from').value,{extract:$('extract').checked});
       rejected=parsed.rejected.length;
@@ -31,7 +32,7 @@ function render(){
       entries=result.entries;duplicates=result.duplicates;
       if(rejected)notice.push(t('invalid')(rejected));
     }
-  }catch(error){notice.push(t(error.code==='EXPANSION_LIMIT'?'expanded':error instanceof RangeError?'large':'error'));}
+  }catch(error){notice.push(errorMessage(error));}
   if(input.trim()&&!entries.length&&!notice.length)notice.push(t('noLinks'));
   if(entries.length&&$('to').value==='csv')notice.push(t('csvWarning'));
   if(entries.length&&$('to').value==='text'&&entries.some(x=>x.folder.length||x.title!==x.url))notice.push(t('flatWarning'));
@@ -65,11 +66,12 @@ $('file').addEventListener('change',async()=>{
   if(file.size>MAX){render();status(t('large'));return;}
   loading=true;revision++;$('download').disabled=$('copy').disabled=true;status(t('loading'));
   try{
-    const content=await file.text();if(request!==fileRequest)return;
+    const bytes=await file.arrayBuffer();if(request!==fileRequest)return;
+    const content=decodeInput(bytes);
     const formats=new Map([['html','html'],['htm','html'],['json','json'],['csv','csv'],['txt','text']]);
     $('from').value=formats.get(file.name.split('.').pop().toLowerCase())||$('from').value;
     loading=false;$('source').value=content;render();
-  }catch{if(request===fileRequest){loading=false;render();status(t('error'));}}
+  }catch(error){if(request===fileRequest){loading=false;render();status(errorMessage(error));}}
 });
 $('download').addEventListener('click',()=>{
   if(loading||!entries.length)return;const format=$('to').value;

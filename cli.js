@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { parse, transform, serialize } from './docs/converter.mjs';
+import { parse, transform, serialize, decodeInput, MAX_INPUT_BYTES } from './docs/converter.mjs';
 
 const formats = new Set(['text','html','csv','json']);
 const help = 'Usage: text2bookmark [input|-] [-o output|-] [--from text|html|csv|json] [--to html|text|csv|json] [--dedupe] [--sort] [--group none|domain|vk] [--extract]\n';
@@ -27,15 +27,15 @@ export async function run(args=process.argv.slice(2), defaults={}) {
   if(!['none','domain','vk'].includes(options.group))throw new Error('Unknown grouping');
   input??=defaults.input??'links.txt';
   output??=defaults.output??((defaults.outputBase??'bookmarks')+'.'+({text:'txt'}[options.to]||options.to));
-  const MAX=10*1024*1024;
+  const MAX=MAX_INPUT_BYTES;
   let source;
   if(input==='-'){
     const chunks=[];let size=0;
     for await(const chunk of process.stdin){size+=chunk.length;if(size>MAX)throw new Error('Input exceeds 10 MiB');chunks.push(chunk);}
-    source=Buffer.concat(chunks).toString('utf8');
+    source=decodeInput(Buffer.concat(chunks));
   }else{
     const info=await stat(input);if(!info.isFile()||info.size>MAX)throw new Error('Input must be a regular file up to 10 MiB');
-    const data=await readFile(input);if(data.length>MAX)throw new Error('Input exceeds 10 MiB');source=data.toString('utf8');
+    const data=await readFile(input);if(data.length>MAX)throw new Error('Input exceeds 10 MiB');source=decodeInput(data);
   }
   const parsed=parse(source,options.from,options);
   const converted=transform(parsed.entries,options);
