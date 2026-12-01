@@ -1,6 +1,6 @@
 {
   "name": "plain-text-to-bookmarks",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Convert text and browser bookmarks locally in your browser or terminal.",
   "type": "module",
   "main": "./docs/converter.mjs",

@@ -15,7 +15,7 @@ export async function run(args=process.argv.slice(2), defaults={}) {
     if(positionalOnly){if(input===undefined)input=a;else throw new Error('Unexpected argument: '+a);continue;}
     if(a==='--'){positionalOnly=true;continue;}
     if(a==='--help'||a==='-h'){process.stdout.write(help);return 0;}
-    if(a==='--version'||a==='-v'){process.stdout.write('2.0.0\n');return 0;}
+    if(a==='--version'||a==='-v'){const {version}=JSON.parse(await readFile(new URL('./package.json',import.meta.url),'utf8'));process.stdout.write(version+'\n');return 0;}
     if(['-o','--output','--from','--to','--group'].includes(a)){
       const val=args[++i];if(!val||(val.startsWith('-')&&val!=='-'))throw new Error('Missing value for '+a);
       if(a==='-o'||a==='--output')output=val;else options[a.slice(2)]=val;
