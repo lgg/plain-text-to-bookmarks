@@ -6,27 +6,126 @@ Convert text links to browser bookmarks and back — locally, without uploads or
 
 **[Online tool](https://lgg.github.io/plain-text-to-bookmarks/)** · [Русский](README-ru.md)
 
-- TXT, Netscape bookmarks HTML, CSV and JSON import/export
-- Duplicate removal, optional UTM tracking cleanup, sorting, domain grouping and VK post grouping
-- Collapsible folder-tree preview and separate detailed input diagnostics
-- Custom titles, English/Russian interface and light/dark/system theme
+## Features
+
+- Import and export TXT, Netscape bookmarks HTML, CSV and JSON.
+- Preserve custom titles and nested folders.
+- Remove duplicates and optionally strip UTM tracking parameters.
+- Sort bookmarks and group them by domain or VK post owner.
+- Browse a collapsible folder tree and inspect detailed input diagnostics.
+- English/Russian interface; light, dark and system themes.
+
+## Web app
+
+1. Open the [online tool](https://lgg.github.io/plain-text-to-bookmarks/).
+2. Paste links or choose a file, then select the input and output formats.
+3. Choose the conversion options and review the preview.
+4. Download the result or copy it to the clipboard.
+
+To add exported HTML bookmarks to your browser, import the file using its bookmark manager.
+
+### Conversion options
+
+| Option | Behavior |
+| --- | --- |
+| Remove duplicates within folders | Removes duplicate URLs within each resulting folder. |
+| Remove UTM tracking parameters | Removes `utm_*` query parameters before deduplication. Off by default. |
+| Sort alphabetically | Sorts bookmarks by folder, title and URL. |
+| Extract URLs from text | Finds URL candidates embedded in plain text. |
+| Require all records to be valid | Blocks export when invalid records are detected. Off by default. |
+| Grouping | Keeps original folders or replaces them with domain/VK owner groups. |
+
+UTM cleanup applies to HTTP(S) links and preserves other query parameters and fragments. Removing parameters can invalidate signed URLs.
+
+### Preview and error diagnostics
+
+- **Preview:** collapsible folder tree, with 100 bookmarks per page.
+- **Input problems:** record numbers, specific reasons and relevant input excerpts, with 50 affected records per page.
+- Multiple invalid URL candidates in a line can be expanded and paged separately.
+- **Find line in input** selects the affected line in plain-text mode.
+- Strict mode blocks download and copy without hiding valid bookmarks or diagnostics. Without strict mode, valid records can still be exported.
+- Long preview values and diagnostic excerpts are shortened for display only.
+
+A line containing both valid and invalid URL candidates is reported as affected when extraction is enabled. Validation checks URL syntax and supported formats, not whether sites are reachable.
 
 ## CLI
 
-Node.js 22+:
+Requires Node.js 22+.
+
+### Install
+
+From a local checkout of this repository:
 
 ```sh
 npm install -g .
-text2bookmark links.txt
-text2bookmark links.txt -o my-bookmarks.html --dedupe --strip-utm --group domain
-text2bookmark bookmarks.html --from html --to text -o links.txt
-text2bookmark --help
-text2bookmark --version
 ```
 
-One URL per line; optionally add a title separated by a tab. Use `--extract` for URLs embedded in prose. Input/output can be `-` for stdin/stdout. Existing files are never overwritten. Use `--strict` to reject the whole conversion if any detected input record is invalid. The web app offers the equivalent **Require all records to be valid** option and displays affected record numbers and reasons in a separate diagnostic panel. With extraction enabled, a line with both a valid URL and an invalid URL candidate is reported as affected. Grouping by domain or VK replaces original folders. Enable **Remove UTM tracking parameters** or `--strip-utm` to remove HTTP(S) query keys starting with `utm_` before deduplication (off by default); other query parameters and fragments are preserved. Removing query parameters can invalidate signed URLs. The web preview shows 100 bookmarks per page in a collapsible tree; Input problems shows record numbers, reasons and relevant input excerpts, 50 affected records per page. Multiple invalid URL candidates in a line can be expanded and paged separately. In plain-text mode, **Find line in input** selects the affected line. Strict mode blocks download and copy without hiding valid bookmarks or diagnostics. Long diagnostic excerpts are shortened for display. Validation checks URL syntax and supported formats, not whether sites are reachable.
+### Examples
 
-Import the generated HTML file using your browser's bookmark manager. HTTP, HTTPS and FTP URLs are accepted; unsafe schemes and credentials are rejected. Text export loses titles and folders; JSON preserves normalized titles and folders; CSV also preserves folders but prefixes potentially formula-like titles with an apostrophe. Use JSON for exact titles; do not treat untrusted CSV as executable spreadsheet content. Duplicate removal is scoped to the resulting folder. Input supports UTF-8 or UTF-16 with BOM, up to 10 MiB and 100,000 records (CSV: up to 128 columns and 500,000 cells); folders deeper than 100 levels are rejected, and HTML imports have a 32 MiB expanded-data safety limit. Empty folders, dates, icons and other browser-specific metadata are not preserved. The web app preserves original line endings in uploaded files until the text is edited.
+Convert text links to HTML bookmarks:
+
+```sh
+text2bookmark links.txt
+```
+
+Clean UTM parameters, remove duplicates and group by domain:
+
+```sh
+text2bookmark links.txt -o my-bookmarks.html --dedupe --strip-utm --group domain
+```
+
+Convert HTML bookmarks back to plain text:
+
+```sh
+text2bookmark bookmarks.html --from html --to text -o links.txt
+```
+
+### Command-line options
+
+| Option | Description |
+| --- | --- |
+| `--from text\|html\|csv\|json` | Input format (default: text). |
+| `--to html\|text\|csv\|json` | Output format (default: HTML). |
+| `-o`, `--output` | Output file path. |
+| `--dedupe` | Remove duplicates within resulting folders. |
+| `--strip-utm` | Remove UTM tracking parameters. |
+| `--sort` | Sort alphabetically. |
+| `--group none\|domain\|vk` | Folder grouping (default: none). |
+| `--extract` | Extract URLs from plain text. |
+| `--strict` | Reject the conversion if any detected record is invalid. |
+| `-h`, `--help` | Show help. |
+| `-v`, `--version` | Show the current version. |
+
+- Plain-text input accepts one URL per line, optionally followed by a tab and a title.
+- Use `-` as input or output for stdin/stdout.
+- Existing output files are never overwritten.
+
+## Formats and data preservation
+
+| Output format | Preserves |
+| --- | --- |
+| TXT | URLs only. |
+| HTML | URLs, titles and folder structure. |
+| JSON | URLs, normalized titles and folders. |
+| CSV | URLs, titles and folders; potentially formula-like titles are prefixed with an apostrophe. |
+
+Use JSON for exact normalized titles. Do not treat untrusted CSV as executable spreadsheet content.
+
+Empty folders, dates, icons and other browser-specific metadata are not preserved. The web app preserves original line endings in uploaded files until the text is edited.
+
+## Supported input and limits
+
+- HTTP, HTTPS and FTP URLs are accepted. Unsafe schemes and embedded credentials are rejected.
+- UTF-8 or UTF-16 with BOM.
+
+| Limit | Maximum |
+| --- | ---: |
+| Input size | 10 MiB |
+| Input records | 100,000 |
+| CSV columns | 128 |
+| CSV cells | 500,000 |
+| Folder depth | 100 levels |
+| Expanded HTML import data | 32 MiB |
 
 ## Development
 
@@ -35,6 +134,8 @@ npm test
 npm run serve
 ```
 
-Open http://127.0.0.1:8080/ (or set the PORT environment variable if it is occupied). The local server also supports the `/plain-text-to-bookmarks/` project path. GitHub Pages is enabled. Both `master` → `/docs` (direct app) and `master` → `/ (root)` (automatic redirect to `/docs/`) are supported.
+Open http://127.0.0.1:8080/ (or set the PORT environment variable if it is occupied). The local server also supports the `/plain-text-to-bookmarks/` project path.
+
+GitHub Pages is enabled. Both `master` → `/docs` (direct app) and `master` → `/` (automatic redirect to `/docs/`) are supported.
 
 [VK bookmarks (legacy)](vkfaves2bookmarks.md) · [MIT](LICENSE)
