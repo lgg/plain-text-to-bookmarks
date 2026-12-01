@@ -39,7 +39,9 @@ export function parseText(input, extract = false) {
       const matches=line.match(/(?:https?|ftp):\/\/[^\s<>"']+/gi) || [];
       let count=0;
       for (const match of matches) {
-        let url=match.replace(/[.,;!?]+$/,'');
+        let tail=match.length;
+        while(tail&&'.,;!?'.includes(match[tail-1]))tail--;
+        let url=match.slice(0,tail);
         const balance={')':0,']':0,'}':0};
         for(const ch of url){
           if(ch==='(')balance[')']--;else if(ch==='[')balance[']']--;else if(ch==='{')balance['}']--;
@@ -90,7 +92,8 @@ function* htmlTokens(s){
 }
 // Parse the Netscape bookmark format without executing or loading input HTML.
 export function parseHTML(input) {
-  const entries=[], rejected=[], stack=[];
+  const entries=[], rejected=[], stack=[], folders=[];
+  let folderChars=0,expanded=0;
   let pending=null, capture=null, rawTag=null;
   const tokens=htmlTokens(String(input));
   for(const token of tokens){
@@ -112,13 +115,21 @@ export function parseHTML(input) {
       }else if(capture?.name===name){
         const title=decodeHTML(capture.text);
         if(name==='h3')pending=title.trim();
-        else {const item=entry(capture.url,title,stack.filter(Boolean));if(item)entries.push(item);else rejected.push(entries.length+rejected.length+1);}
+        else {
+          const item=entry(capture.url,title,folders);
+          if(item){
+            expanded+=folderChars+item.url.length+item.title.length+folders.length*8+32;
+            if(expanded>32*1024*1024){const error=new Error('Expanded bookmark data exceeds 32 MiB');error.code='EXPANSION_LIMIT';throw error;}
+            entries.push(item);
+          }else rejected.push(entries.length+rejected.length+1);
+        }
         capture=null;
       }
     }else if(name==='dl'&&!closing){
-      stack.push(pending||null);
+      stack.push(!!pending);
+      if(pending){folders.push(pending);folderChars+=pending.length;}
       pending=null;
-    }else if(name==='dl'&&closing){stack.pop();pending=null;}
+    }else if(name==='dl'&&closing){if(stack.pop())folderChars-=folders.pop().length;pending=null;}
     else if(name==='dt'&&!closing){pending=null;capture=null;}
   }
   return {entries,rejected};
@@ -230,7 +241,7 @@ export function serialize(entries,format='html') {
     const quote=s=>'"'+String(s).replace(/"/g,'""')+'"';
     // Spreadsheet applications can execute quoted cells as formulas.
     // Prefix risky titles with a literal apostrophe; use JSON for exact round trips.
-    const safeTitle=s=>/^\s*[=+\-@]/u.test(s.normalize('NFKC'))||/^[\t\r\n]/u.test(s)?"'"+s:s;
+    const safeTitle=s=>/^[\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]*[=+\-@]/u.test(s.normalize('NFKC'))||/^[\u0000-\u001f\u007f-\u009f]/u.test(s)?"'"+s:s;
     return 'url,title,folder\r\n'+entries.map(x=>[x.url,safeTitle(x.title),JSON.stringify(x.folder)].map(quote).join(',')).join('\r\n')+(entries.length?'\r\n':'');
   }
   throw new Error('Unknown output format');

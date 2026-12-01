@@ -22,7 +22,7 @@ text2bookmark --help
 
 One URL per line; optionally add a title separated by a tab. Use `--extract` for URLs embedded in prose. Input/output can be `-` for stdin/stdout. Existing files are never overwritten.
 
-Import the generated HTML file using your browser's bookmark manager. HTTP, HTTPS and FTP URLs are accepted; unsafe schemes and credentials are rejected. Text export loses titles and folders; JSON preserves normalized titles and folders; CSV also preserves folders but prefixes potentially formula-like titles with an apostrophe. Use JSON for exact titles. Duplicate removal is scoped to the resulting folder. Input is limited to 10 MiB; folders deeper than 100 levels are rejected. Empty folders, dates, icons and other browser-specific metadata are not preserved.
+Import the generated HTML file using your browser's bookmark manager. HTTP, HTTPS and FTP URLs are accepted; unsafe schemes and credentials are rejected. Text export loses titles and folders; JSON preserves normalized titles and folders; CSV also preserves folders but prefixes potentially formula-like titles with an apostrophe. Use JSON for exact titles; do not treat untrusted CSV as executable spreadsheet content. Duplicate removal is scoped to the resulting folder. Input is limited to 10 MiB; folders deeper than 100 levels are rejected, and HTML imports have a 32 MiB expanded-data safety limit. Empty folders, dates, icons and other browser-specific metadata are not preserved.
 
 ## Development
 
@@ -31,6 +31,6 @@ npm test
 npm run serve
 ```
 
-Open http://127.0.0.1:8080/. Deploy the `docs/` directory on GitHub Pages (Settings → Pages → Deploy from a branch → master → /docs).
+Open http://127.0.0.1:8080/ (or set the PORT environment variable if it is occupied). The local server also supports the `/plain-text-to-bookmarks/` project path. Deploy the `docs/` directory on GitHub Pages (Settings → Pages → Deploy from a branch → master → /docs).
 
 [VK bookmarks (legacy)](vkfaves2bookmarks.md) · [MIT](LICENSE)
