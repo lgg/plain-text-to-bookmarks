@@ -20,3 +20,5 @@
 @media(max-width:680px){.folder-children{padding-left:6px;margin-left:4px}.results{max-height:420px}}
 
 .folder-children.compact{padding-left:0;margin-left:0;border-left:0}.candidate-details summary{cursor:pointer;color:var(--warn);font-size:13px;font-weight:600}.candidate-list{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px;max-height:240px;overflow:auto}.candidate-row{display:grid;gap:2px;min-width:0;font-size:12px;overflow-wrap:anywhere}
+
+.locate-line{justify-self:start;min-height:30px;font-size:12px;padding:4px 9px;margin-top:3px}

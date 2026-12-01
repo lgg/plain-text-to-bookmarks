@@ -50,3 +50,5 @@ test('root Pages publication redirects to the real application without JavaScrip
 });
 
 test('web markup exposes opt-in UTM, folder preview and paginated separate diagnostics',async()=>{const html=await readFile(new URL('index.html',root),'utf8'),app=await readFile(new URL('app.mjs',root),'utf8');assert.match(html,/<input type="checkbox" id="stripUtm">/);assert.match(html,/id="issuePanel" hidden/);assert.match(html,/id="previewNext"/);assert.match(html,/id="issueNext"/);assert.match(app,/element\('details'\)/);assert.match(app,/stripUtm:\$\('stripUtm'\)\.checked/);assert.match(app,/renderIssues\(\)/);});
+
+test('diagnostic candidates are paginated and text records can be located',async()=>{const app=await readFile(new URL('app.mjs',root),'utf8');assert.match(app,/issue\.candidates\.slice\(page\*ISSUE_SIZE/);assert.match(app,/source\.setSelectionRange/);});

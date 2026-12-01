@@ -41,7 +41,8 @@ function reject(rejected,issues,record,code,source='',value=''){
   rejected.push(record);issues.push({record,code,source:excerpt(source),value:excerpt(value)});
 }
 function formatError(code,record=null,source=''){
-  const error=new Error(code);error.code=code;error.record=record;error.source=excerpt(source);throw error;
+  const messages={jsonSyntax:'Invalid JSON syntax',jsonArray:'Expected a JSON array',csvQuote:'Invalid or unclosed CSV quotes',csvDuplicate:'Duplicate CSV columns',csvHeader:'CSV needs a url column'};
+  const error=new Error((messages[code]||code)+(record==null?'':' (record '+record+')'));error.code=code;error.record=record;error.source=excerpt(source);throw error;
 }
 export function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
