@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse, transform, serialize } from './docs/converter.mjs';
@@ -24,10 +25,9 @@ export async function run(args=process.argv.slice(2), defaults={}) {
   if(!['none','domain','vk'].includes(options.group))throw new Error('Unknown grouping');
   input??=defaults.input??'links.txt';
   output??=defaults.output??('bookmarks.'+({text:'txt'}[options.to]||options.to));
-  const source=await readFile(input==='-'?'/dev/stdin':input,'utf8').catch(async err=>{
-    if(input!=='-')throw err;
-    process.stdin.setEncoding('utf8');let data='';for await(const chunk of process.stdin)data+=chunk;return data;
-  });
+  let source;
+  if(input==='-'){process.stdin.setEncoding('utf8');source='';for await(const chunk of process.stdin)source+=chunk;}
+  else source=await readFile(input,'utf8');
   const parsed=parse(source,options.from,options);
   const converted=transform(parsed.entries,options);
   if(!converted.entries.length)throw new Error('No valid bookmarks found');
@@ -44,4 +44,6 @@ export async function main(defaults={}) {
   try{process.exitCode=await run(process.argv.slice(2),defaults);}
   catch(error){console.error(error.message);process.exitCode=1;}
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await main();
+let direct=false;
+try{direct=!!process.argv[1]&&import.meta.url===pathToFileURL(realpathSync(process.argv[1])).href;}catch{}
+if(direct)await main();

@@ -50,19 +50,20 @@ function render(){
 let timer;
 function schedule(){clearTimeout(timer);revision++;entries=[];$('download').disabled=$('copy').disabled=true;timer=setTimeout(render,120);}
 $('source').addEventListener('input',()=>{fileRequest++;schedule();});
-for(const id of ['from','to','dedupe','sort','extract','group'])$(id).addEventListener('change',()=>{clearTimeout(timer);render();});
+for(const id of ['from','to','dedupe','sort','extract','group'])$(id).addEventListener('change',()=>{if(id==='from')fileRequest++;clearTimeout(timer);render();});
 $('theme').addEventListener('change',()=>{theme=$('theme').value;savePref('bookmarks-theme',theme);setTheme();});
 $('language').addEventListener('change',()=>{lang=$('language').value;savePref('bookmarks-language',lang);translate();render();});
 $('clear').addEventListener('click',()=>{fileRequest++;$('source').value='';$('file').value='';render();$('source').focus();});
 $('example').addEventListener('click',()=>{fileRequest++;const sample=[{url:'https://github.com/',title:'GitHub',folder:[]},{url:'https://example.com/',title:'Example',folder:[]},{url:'https://github.com/',title:'GitHub',folder:[]}];$('source').value=$('from').value==='text'?sample.map(x=>x.url+'\t'+x.title).join('\n'):serialize(sample,$('from').value);render();});
 $('file').addEventListener('change',async()=>{
   const file=$('file').files[0],request=++fileRequest;$('file').value='';if(!file)return;
-  if(file.size>MAX){status(t('large'));return;}
+  clearTimeout(timer);
+  if(file.size>MAX){render();status(t('large'));return;}
   try{
     const content=await file.text();if(request!==fileRequest)return;
     $('from').value=({html:'html',htm:'html',json:'json',csv:'csv',txt:'text'})[file.name.split('.').pop().toLowerCase()]||$('from').value;
     $('source').value=content;render();
-  }catch{if(request===fileRequest)status(t('error'));}
+  }catch{if(request===fileRequest){render();status(t('error'));}}
 });
 $('download').addEventListener('click',()=>{
   if(!entries.length)return;const format=$('to').value;

@@ -2,7 +2,7 @@
 const protocols = new Set(['http:', 'https:', 'ftp:']);
 export function validURL(value) {
   const url = String(value ?? '').trim();
-  if (!url || /[\u0000-\u0020\u007f]/u.test(url)) return null;
+  if (!/^(?:https?|ftp):\/\/[^/\\]/i.test(url) || /[\u0000-\u0020\u007f\\]/u.test(url)) return null;
   try {
     const parsed = new URL(url);
     return protocols.has(parsed.protocol) && parsed.hostname && !parsed.username && !parsed.password ? url : null;
@@ -52,18 +52,23 @@ export function parseText(input, extract = false) {
 // Parse the Netscape bookmark format without executing or loading input HTML.
 export function parseHTML(input) {
   const entries=[], rejected=[], stack=[];
-  let pending=null, capture=null, rootSeen=false;
+  let pending=null, capture=null, rootSeen=false, rawTag=null;
   const tokens=String(input).match(/<!--[\s\S]*?-->|<(?:[^<>"']|"[^"]*"|'[^']*')*>|[^<]+|</g)||[];
   for(const token of tokens){
     if(token.startsWith('<!--')) continue;
     const tag=token.match(/^<\s*(\/?)\s*([a-z][\w:-]*)\b/i);
-    if(!tag){if(capture)capture.text+=token;continue;}
+    if(!tag){if(capture&&!rawTag)capture.text+=token;continue;}
     const closing=!!tag[1], name=tag[2].toLowerCase();
+    if(rawTag){if(closing&&name===rawTag)rawTag=null;continue;}
+    if(!closing&&['script','style','textarea','title'].includes(name)){rawTag=name;continue;}
     if(name==='h3'||name==='a'){
       if(!closing){
         const attrs=token.slice(tag[0].length,-1);
-        const href=attrs.match(/(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-        capture={name,text:'',url:href?decodeHTML(href[1]??href[2]??href[3]):''};
+        let href='';
+        for(const attr of attrs.matchAll(/([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g)){
+          if(attr[1].toLowerCase()==='href'){href=decodeHTML(attr[2]??attr[3]??attr[4]??'');break;}
+        }
+        capture={name,text:'',url:href};
         if(name==='a')pending=null;
       }else if(capture?.name===name){
         const title=decodeHTML(capture.text);

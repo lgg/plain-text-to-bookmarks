@@ -31,7 +31,7 @@
         <select id="from"><option value="text" data-i="text">Plain text</option><option value="html" data-i="html">Bookmarks HTML</option><option value="csv">CSV</option><option value="json">JSON</option></select>
         <label class="sr" for="source" data-i="paste">Paste your links or file contents</label>
         <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://example.com&#10;https://github.com"></textarea>
-        <div class="input-bottom"><label for="file" class="file-button"><span aria-hidden="true">↑</span> <span data-i="upload">Choose file</span></label><input id="file" type="file" accept=".txt,.html,.htm,.csv,.json" class="sr"><span class="muted" id="hint" data-i="hint">One URL per line; optional title after a tab.</span></div>
+        <div class="input-bottom"><input id="file" type="file" accept=".txt,.html,.htm,.csv,.json" class="sr"><label for="file" class="file-button"><span aria-hidden="true">↑</span> <span data-i="upload">Choose file</span></label><span class="muted" id="hint" data-i="hint">One URL per line; optional title after a tab.</span></div>
       </div>
       <div class="panel output-panel">
         <div class="panel-head"><div><span class="step">02</span><h2 data-i="output">Output</h2></div><span class="tag" data-i="local">LOCAL</span></div>
