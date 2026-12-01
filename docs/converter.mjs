@@ -107,7 +107,7 @@ function* htmlTokens(s){
     if(j===s.length)break;
     if(s[j]==='<'){i=j;continue;}
     const token=s.slice(i,j+1);i=j+1;yield token;
-    const raw=token.match(/^<\s*(script|style|textarea|title|iframe|xmp|noembed|noframes|template|noscript)\b/i);
+    const raw=token.match(/^<\s*(script|style|textarea|title|iframe|xmp|noembed|noframes|template|noscript)(?=[\s/>])/i);
     if(raw){
       const close=new RegExp('</\\s*'+raw[1]+'\\s*>','ig');close.lastIndex=i;
       const match=close.exec(s);if(!match)break;
@@ -124,7 +124,7 @@ export function parseHTML(input) {
   const tokens=htmlTokens(String(input));
   for(const token of tokens){
     if(token.startsWith('<!--')) continue;
-    const tag=token.match(/^<\s*(\/?)\s*([a-z][\w:-]*)\b/i);
+    const tag=token.match(/^<\s*(\/?)\s*([a-z][\w:-]*)(?=[\s/>])/i);
     if(!tag){if(capture&&!rawTag)capture.text+=token;continue;}
     const closing=!!tag[1], name=tag[2].toLowerCase();
     if(rawTag){if(closing&&name===rawTag)rawTag=null;continue;}

@@ -31,7 +31,7 @@
         <label for="from" data-i="inputFormat">Input format</label>
         <select id="from"><option value="text" data-i="text">Plain text</option><option value="html" data-i="html">Bookmarks HTML</option><option value="csv">CSV</option><option value="json">JSON</option></select>
         <label class="sr" for="source" data-i="paste">Paste your links or file contents</label>
-        <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://example.com&#10;https://github.com"></textarea>
+        <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="hint" placeholder="https://example.com&#10;https://github.com"></textarea>
         <div class="input-bottom"><input id="file" type="file" accept=".txt,.html,.htm,.csv,.json" class="sr"><label for="file" class="file-button"><span aria-hidden="true">↑</span> <span data-i="upload">Choose file</span></label><span class="muted" id="hint" data-i="hint">One URL per line; optional title after a tab.</span></div>
       </div>
       <div class="panel output-panel">
