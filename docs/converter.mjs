@@ -36,6 +36,7 @@ function excerpt(value){
   const text=typeof value==='string'?value:value==null?'':typeof value==='object'?'[non-text value]':String(value);
   return text.length>2000?text.slice(0,2000)+'…':text;
 }
+function jsonExcerpt(value){try{return excerpt(JSON.stringify(value));}catch{return '[non-text value]';}}
 function reject(rejected,issues,record,code,source='',value=''){
   rejected.push(record);issues.push({record,code,source:excerpt(source),value:excerpt(value)});
 }
@@ -86,8 +87,8 @@ export function parseText(input, extract = false) {
     // Do not recover a URL while silently discarding an invalid explicit title.
     if(tab>=0&&validURL(line.slice(0,tab))){reject(rejected,issues,lineNumber,'invalidTitle',line,line.slice(0,tab));continue;}
     if (extract) {
-      const matches=line.matchAll(/(?:https?|ftp):\/\/[^\s<>"']*/gi);
-      let count=0,invalid=false,firstBad='',firstReason='urlFormat',badCount=0;
+      const matches=line.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/[^\s<>"']*/gi);
+      let count=0,invalid=false,firstBad='',firstReason='urlFormat',bad=[];
       for (const [match] of matches) {
         let tail=match.length;
         while(tail&&'.,;!?'.includes(match[tail-1]))tail--;
@@ -100,9 +101,9 @@ export function parseText(input, extract = false) {
         let end=url.length;
         while(end&&balance[url[end-1]]>0){balance[url[end-1]]--;end--;}
         url=url.slice(0,end);
-        const item=entry(url); if(item){countRecord(entries,rejected);entries.push(item);count++;}else {if(!invalid){firstBad=url;firstReason=urlProblem(url)||'urlFormat';}invalid=true;badCount++;}
+        const item=entry(url); if(item){countRecord(entries,rejected);entries.push(item);count++;}else {const code=urlProblem(url)||'urlFormat';if(!invalid){firstBad=url;firstReason=code;}invalid=true;if(bad.length>=MAX_RECORDS)limit('Too many invalid URL candidates');bad.push({code,value:excerpt(url||match)});}
       }
-      if(!count||invalid){countRecord(entries,rejected);reject(rejected,issues,lineNumber,invalid?firstReason:'noURL',line,firstBad);if(badCount>1)issues.at(-1).additional=badCount-1;}
+      if(!count||invalid){countRecord(entries,rejected);reject(rejected,issues,lineNumber,invalid?firstReason:'noURL',line,firstBad);if(bad.length>1)issues.at(-1).candidates=bad;}
     } else {const url=tab<0?line:line.slice(0,tab);reject(rejected,issues,lineNumber,entryProblem(url,tab<0?undefined:line.slice(tab+1))||'urlFormat',line,url);}
   }
   return {entries,rejected,issues};
@@ -209,7 +210,7 @@ export function parseHTML(input) {
   return {entries,rejected,issues};
 }
 export function parseJSON(input) {
-  let data;try{data=JSON.parse(String(input).replace(/^\uFEFF/,''));}catch{formatError('jsonSyntax');}
+  let data;try{data=JSON.parse(String(input).replace(/^\uFEFF/,''));}catch(error){const match=String(error.message).match(/position (\d+)/i);const inputText=String(input);const offset=match?Number(match[1]):inputText.length;const start=Math.max(0,offset-100);formatError('jsonSyntax',null,inputText.slice(start,offset+100));}
   if(!Array.isArray(data))formatError('jsonArray');
   if(data.length>MAX_RECORDS)limit('Input exceeds 100,000 records');
   const entries=[],rejected=[],issues=[];
@@ -217,7 +218,7 @@ export function parseJSON(input) {
     const object=value&&typeof value==='object'&&!Array.isArray(value);
     const url=typeof value==='string'?value:object?value.url:undefined;
     const item=entry(url,object?value.title:undefined,object?value.folder:undefined);
-    if(item)entries.push(item);else reject(rejected,issues,i+1,typeof value==='string'||object?entryProblem(url,object?value.title:undefined,object?value.folder:undefined):'jsonRecord',object?(typeof value.title==='string'?value.title:''):typeof value==='string'?value:String(value),url);
+    if(item)entries.push(item);else reject(rejected,issues,i+1,typeof value==='string'||object?entryProblem(url,object?value.title:undefined,object?value.folder:undefined):'jsonRecord',typeof value==='string'?value:jsonExcerpt(value),url);
   });
   return {entries,rejected,issues};
 }

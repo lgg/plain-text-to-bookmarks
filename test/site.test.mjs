@@ -48,3 +48,5 @@ test('root Pages publication redirects to the real application without JavaScrip
   assert.match(await readFile(new URL('index.html',root),'utf8'),/src="app\.mjs"/);
   assert.equal((await readFile(new URL('../.nojekyll',root))).length,0);
 });
+
+test('web markup exposes opt-in UTM, folder preview and paginated separate diagnostics',async()=>{const html=await readFile(new URL('index.html',root),'utf8'),app=await readFile(new URL('app.mjs',root),'utf8');assert.match(html,/<input type="checkbox" id="stripUtm">/);assert.match(html,/id="issuePanel" hidden/);assert.match(html,/id="previewNext"/);assert.match(html,/id="issueNext"/);assert.match(app,/element\('details'\)/);assert.match(app,/stripUtm:\$\('stripUtm'\)\.checked/);assert.match(app,/renderIssues\(\)/);});
