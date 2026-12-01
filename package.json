@@ -33,5 +33,13 @@
   "bugs": {
     "url": "https://github.com/lgg/plain-text-to-bookmarks/issues"
   },
-  "homepage": "https://lgg.github.io/plain-text-to-bookmarks/"
+  "homepage": "https://lgg.github.io/plain-text-to-bookmarks/",
+  "files": [
+    "cli.js",
+    "docs/converter.mjs",
+    "README.md",
+    "README-ru.md",
+    "LICENSE",
+    "vkfaves2bookmarks.md"
+  ]
 }

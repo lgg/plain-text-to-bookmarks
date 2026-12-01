@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,9 +9,11 @@ const formats = new Set(['text','html','csv','json']);
 const help = 'Usage: text2bookmark [input|-] [-o output|-] [--from text|html|csv|json] [--to html|text|csv|json] [--dedupe] [--sort] [--group none|domain|vk] [--extract]\n';
 export async function run(args=process.argv.slice(2), defaults={}) {
   const options={from:'text',to:'html',group:'none',...defaults};
-  let input,output;
+  let input,output, positionalOnly=false;
   for(let i=0;i<args.length;i++){
     const a=args[i];
+    if(positionalOnly){if(input===undefined)input=a;else throw new Error('Unexpected argument: '+a);continue;}
+    if(a==='--'){positionalOnly=true;continue;}
     if(a==='--help'||a==='-h'){process.stdout.write(help);return 0;}
     if(a==='--version'||a==='-v'){process.stdout.write('2.0.0\n');return 0;}
     if(['-o','--output','--from','--to','--group'].includes(a)){
@@ -24,10 +26,17 @@ export async function run(args=process.argv.slice(2), defaults={}) {
   if(!formats.has(options.from)||!formats.has(options.to))throw new Error('Unknown format');
   if(!['none','domain','vk'].includes(options.group))throw new Error('Unknown grouping');
   input??=defaults.input??'links.txt';
-  output??=defaults.output??('bookmarks.'+({text:'txt'}[options.to]||options.to));
+  output??=defaults.output??((defaults.outputBase??'bookmarks')+'.'+({text:'txt'}[options.to]||options.to));
+  const MAX=10*1024*1024;
   let source;
-  if(input==='-'){process.stdin.setEncoding('utf8');source='';for await(const chunk of process.stdin)source+=chunk;}
-  else source=await readFile(input,'utf8');
+  if(input==='-'){
+    const chunks=[];let size=0;
+    for await(const chunk of process.stdin){size+=chunk.length;if(size>MAX)throw new Error('Input exceeds 10 MiB');chunks.push(chunk);}
+    source=Buffer.concat(chunks).toString('utf8');
+  }else{
+    const info=await stat(input);if(!info.isFile()||info.size>MAX)throw new Error('Input must be a regular file up to 10 MiB');
+    const data=await readFile(input);if(data.length>MAX)throw new Error('Input exceeds 10 MiB');source=data.toString('utf8');
+  }
   const parsed=parse(source,options.from,options);
   const converted=transform(parsed.entries,options);
   if(!converted.entries.length)throw new Error('No valid bookmarks found');

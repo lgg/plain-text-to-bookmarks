@@ -1,9 +1,11 @@
 // Shared, dependency-free converter for browsers and Node.js.
 const protocols = new Set(['http:', 'https:', 'ftp:']);
 export function validURL(value) {
-  const url = String(value ?? '').trim();
-  if (!/^(?:https?|ftp):\/\/[^/\\]/i.test(url) || /[\u0000-\u0020\u007f\\]/u.test(url)) return null;
+  if (typeof value !== 'string') return null;
+  const url = value.trim();
+  if (!/^(?:https?|ftp):\/\/[^/\\]/i.test(url) || /[\u0000-\u0020\u007f\\<>"\x60]/u.test(url)) return null;
   try {
+    if (url.slice(url.indexOf('://')+3).split(/[/?#]/,1)[0].includes('@')) return null;
     const parsed = new URL(url);
     return protocols.has(parsed.protocol) && parsed.hostname && !parsed.username && !parsed.password ? url : null;
   } catch { return null; }
@@ -22,22 +24,30 @@ export function decodeHTML(value) {
 }
 function entry(url, title, folder = []) {
   const clean = validURL(url);
-  if (!clean) return null;
+  if (!clean || (title != null && typeof title !== 'string')) return null;
+  if (!Array.isArray(folder) || folder.length>100 || folder.some(x=>typeof x!=='string')) return null;
   return {url:clean, title:typeof title === 'string' && title.trim() ? title.trim() : clean,
-    folder:Array.isArray(folder) ? folder.filter(x=>typeof x==='string' && x.trim()).map(x=>x.trim()).slice(0,100) : []};
+    folder:folder.filter(x=>x.trim()).map(x=>x.trim())};
 }
 export function parseText(input, extract = false) {
   const entries = [], rejected = [];
   String(input).replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).forEach((raw,i)=>{
     const line=raw.trim(); if (!line) return;
     if (extract) {
+      const exact=entry(line);
+      if(exact){entries.push(exact);return;}
       const matches=line.match(/(?:https?|ftp):\/\/[^\s<>"']+/gi) || [];
       let count=0;
       for (const match of matches) {
         let url=match.replace(/[.,;!?]+$/,'');
-        for (const [open,close] of [['(',')'],['[',']'],['{','}']]) {
-          while(url.endsWith(close) && url.split(close).length>url.split(open).length) url=url.slice(0,-1);
+        const balance={')':0,']':0,'}':0};
+        for(const ch of url){
+          if(ch==='(')balance[')']--;else if(ch==='[')balance[']']--;else if(ch==='{')balance['}']--;
+          else if(Object.hasOwn(balance,ch))balance[ch]++;
         }
+        let end=url.length;
+        while(end&&balance[url[end-1]]>0){balance[url[end-1]]--;end--;}
+        url=url.slice(0,end);
         const item=entry(url); if(item){entries.push(item);count++;}
       }
       if(!count) rejected.push(i+1);
@@ -49,23 +59,52 @@ export function parseText(input, extract = false) {
   });
   return {entries,rejected};
 }
+// Scan once; never instantiate a DOM or execute/load imported markup.
+function* htmlTokens(s){
+  let i=0;
+  while(i<s.length){
+    if(s[i]!=='<'){
+      let end=s.indexOf('<',i);if(end<0)end=s.length;
+      yield s.slice(i,end);i=end;continue;
+    }
+    if(s.startsWith('<!--',i)){
+      const end=s.indexOf('-->',i+4);i=end<0?s.length:end+3;continue;
+    }
+    let j=i+1,quote='';
+    for(;j<s.length;j++){
+      const ch=s[j];
+      if(quote){if(ch===quote)quote='';}
+      else if(ch==='"'||ch==="'")quote=ch;
+      else if(ch==='>'||ch==='<')break;
+    }
+    if(j===s.length)break;
+    if(s[j]==='<'){i=j;continue;}
+    const token=s.slice(i,j+1);i=j+1;yield token;
+    const raw=token.match(/^<\s*(script|style|textarea|title|iframe|xmp|noembed|noframes|template|noscript)\b/i);
+    if(raw){
+      const close=new RegExp('</\\s*'+raw[1]+'\\s*>','ig');close.lastIndex=i;
+      const match=close.exec(s);if(!match)break;
+      yield match[0];i=close.lastIndex;
+    }
+  }
+}
 // Parse the Netscape bookmark format without executing or loading input HTML.
 export function parseHTML(input) {
   const entries=[], rejected=[], stack=[];
-  let pending=null, capture=null, rootSeen=false, rawTag=null;
-  const tokens=String(input).match(/<!--[\s\S]*?-->|<(?:[^<>"']|"[^"]*"|'[^']*')*>|[^<]+|</g)||[];
+  let pending=null, capture=null, rawTag=null;
+  const tokens=htmlTokens(String(input));
   for(const token of tokens){
     if(token.startsWith('<!--')) continue;
     const tag=token.match(/^<\s*(\/?)\s*([a-z][\w:-]*)\b/i);
     if(!tag){if(capture&&!rawTag)capture.text+=token;continue;}
     const closing=!!tag[1], name=tag[2].toLowerCase();
     if(rawTag){if(closing&&name===rawTag)rawTag=null;continue;}
-    if(!closing&&['script','style','textarea','title'].includes(name)){rawTag=name;continue;}
+    if(!closing&&['script','style','textarea','title','iframe','xmp','noembed','noframes','template','noscript'].includes(name)){rawTag=name;continue;}
     if(name==='h3'||name==='a'){
       if(!closing){
         const attrs=token.slice(tag[0].length,-1);
         let href='';
-        for(const attr of attrs.matchAll(/([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g)){
+        for(const attr of attrs.matchAll(/([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g)){
           if(attr[1].toLowerCase()==='href'){href=decodeHTML(attr[2]??attr[3]??attr[4]??'');break;}
         }
         capture={name,text:'',url:href};
@@ -77,8 +116,7 @@ export function parseHTML(input) {
         capture=null;
       }
     }else if(name==='dl'&&!closing){
-      if(!rootSeen){rootSeen=true;stack.push(null);}
-      else stack.push(pending||null);
+      stack.push(pending||null);
       pending=null;
     }else if(name==='dl'&&closing){stack.pop();pending=null;}
     else if(name==='dt'&&!closing){pending=null;capture=null;}
@@ -113,19 +151,21 @@ export function csvRows(input) {
   return rows;
 }
 export function parseCSV(input) {
-  const rows=csvRows(input).filter(row=>row.some(x=>x.trim()));
+  const rows=csvRows(input).map((row,i)=>({row,index:i+1})).filter(({row})=>row.some(x=>x.trim()));
   if(!rows.length)return {entries:[],rejected:[]};
-  const header=rows.shift().map(x=>x.trim().toLowerCase()), u=header.indexOf('url'), t=header.indexOf('title'), f=header.indexOf('folder');
+  const header=rows.shift().row.map(x=>x.trim().toLowerCase()), u=header.indexOf('url'), t=header.indexOf('title'), f=header.indexOf('folder');
+  if(new Set(header).size!==header.length)throw new Error('Duplicate CSV columns');
   if(u<0)throw new Error('CSV needs a url column');
   const entries=[],rejected=[];
-  rows.forEach((row,i)=>{
+  rows.forEach(({row,index})=>{
     try{
+      if(row.length!==header.length)throw new Error('Invalid column count');
       const folder=f>=0&&row[f]?JSON.parse(row[f]):[];
       if(!Array.isArray(folder))throw new Error('Invalid folder');
       const item=entry(row[u],row[t],folder);
       if(!item)throw new Error('Invalid URL');
       entries.push(item);
-    }catch{rejected.push(i+2);}
+    }catch{rejected.push(index);}
   });
   return {entries,rejected};
 }
@@ -148,11 +188,14 @@ export function transform(entries,{dedupe=false,sort=false,group='none'}={}) {
   if(!['none','domain','vk'].includes(group))throw new Error('Unknown grouping');
   const seen=new Set(), result=[];let duplicates=0;
   for(const value of entries){
-    const item=entry(value.url,value.title,value.folder); if(!item)continue;
-    const key=new URL(item.url).href;
-    if(dedupe&&seen.has(key)){duplicates++;continue;}seen.add(key);
-    if(group==='domain')item.folder=[new URL(item.url).hostname.toLowerCase()];
+    const item=entry(value?.url,value?.title,value?.folder); if(!item)continue;
+    const parsed=new URL(item.url);
+    if(group==='domain')item.folder=[parsed.hostname.toLowerCase()];
     if(group==='vk')item.folder=[vkFolder(item.url)||'Other'];
+    if(dedupe){
+      const key=JSON.stringify([item.folder,parsed.href]);
+      if(seen.has(key)){duplicates++;continue;}seen.add(key);
+    }
     result.push(item);
   }
   if(sort)result.sort((a,b)=>a.folder.join('/').localeCompare(b.folder.join('/'))||a.title.localeCompare(b.title)||a.url.localeCompare(b.url));
@@ -161,7 +204,7 @@ export function transform(entries,{dedupe=false,sort=false,group='none'}={}) {
 export function toHTML(entries,{title='Bookmarks',timestamp=Math.floor(Date.now()/1000)}={}) {
   const root={items:[],folders:new Map()};
   for(const value of entries){
-    const item=entry(value.url,value.title,value.folder);if(!item)continue;
+    const item=entry(value?.url,value?.title,value?.folder);if(!item)continue;
     let node=root;
     for(const name of item.folder){
       if(!node.folders.has(name)){const child={items:[],folders:new Map(),name};node.folders.set(name,child);node.items.push(child);}
@@ -180,11 +223,15 @@ export function toHTML(entries,{title='Bookmarks',timestamp=Math.floor(Date.now(
 }
 export function serialize(entries,format='html') {
   if(format==='html')return toHTML(entries);
+  entries=entries.map(x=>entry(x?.url,x?.title,x?.folder)).filter(Boolean);
   if(format==='text')return entries.map(x=>x.url).join('\n')+(entries.length?'\n':'');
   if(format==='json')return JSON.stringify(entries,null,2)+'\n';
   if(format==='csv'){
     const quote=s=>'"'+String(s).replace(/"/g,'""')+'"';
-    return 'url,title,folder\r\n'+entries.map(x=>[x.url,x.title,JSON.stringify(x.folder)].map(quote).join(',')).join('\r\n')+(entries.length?'\r\n':'');
+    // Spreadsheet applications can execute quoted cells as formulas.
+    // Prefix risky titles with a literal apostrophe; use JSON for exact round trips.
+    const safeTitle=s=>/^\s*[=+\-@]/u.test(s.normalize('NFKC'))||/^[\t\r\n]/u.test(s)?"'"+s:s;
+    return 'url,title,folder\r\n'+entries.map(x=>[x.url,safeTitle(x.title),JSON.stringify(x.folder)].map(quote).join(',')).join('\r\n')+(entries.length?'\r\n':'');
   }
   throw new Error('Unknown output format');
 }

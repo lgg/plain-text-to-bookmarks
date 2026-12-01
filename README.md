@@ -22,7 +22,7 @@ text2bookmark --help
 
 One URL per line; optionally add a title separated by a tab. Use `--extract` for URLs embedded in prose. Input/output can be `-` for stdin/stdout. Existing files are never overwritten.
 
-Import the generated HTML file using your browser's bookmark manager. HTTP, HTTPS and FTP URLs are accepted; unsafe schemes and credentials are rejected. Text export loses titles and folders; JSON and CSV preserve them. Treat CSV from untrusted sources as text, not executable spreadsheet formulas.
+Import the generated HTML file using your browser's bookmark manager. HTTP, HTTPS and FTP URLs are accepted; unsafe schemes and credentials are rejected. Text export loses titles and folders; JSON preserves normalized titles and folders; CSV also preserves folders but prefixes potentially formula-like titles with an apostrophe. Use JSON for exact titles. Duplicate removal is scoped to the resulting folder. Input is limited to 10 MiB; folders deeper than 100 levels are rejected. Empty folders, dates, icons and other browser-specific metadata are not preserved.
 
 ## Development
 

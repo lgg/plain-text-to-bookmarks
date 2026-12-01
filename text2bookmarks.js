@@ -1,2 +1,2 @@
 import { main } from './cli.js';
-await main({input:'links.txt',output:'output/bookmarks-'+new Date().toISOString().replace(/[:.]/g,'-')+'.html'});
+await main({input:'links.txt',outputBase:'output/bookmarks-'+new Date().toISOString().replace(/[:.]/g,'-')});
