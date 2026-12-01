@@ -17,15 +17,30 @@ export function decodeInput(bytes){
   try{return new TextDecoder(encoding,{fatal:true}).decode(data);}
   catch{limit('Invalid input encoding; use UTF-8 or UTF-16 with BOM','ENCODING');}
 }
-export function validURL(value) {
-  if (typeof value !== 'string') return null;
-  const url = value.trim();
-  if (!/^(?:https?|ftp):\/\/[^/\\]/i.test(url) || /[\s\u0000-\u0020\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\uD800-\uDFFF\\<>"\x60]/u.test(url)) return null;
-  try {
-    if (url.slice(url.indexOf('://')+3).split(/[/?#]/,1)[0].includes('@')) return null;
-    const parsed = new URL(url);
-    return protocols.has(parsed.protocol) && parsed.hostname && !parsed.username && !parsed.password ? url : null;
-  } catch { return null; }
+function urlProblem(value){
+  if(typeof value!=='string'||!value.trim())return 'missingURL';
+  const url=value.trim();
+  if(!/^(?:https?|ftp):\/\//i.test(url))return /^[a-z][a-z0-9+.-]*:/i.test(url)?'scheme':'urlFormat';
+  if(!/^(?:https?|ftp):\/\/[^/\\]/i.test(url))return 'urlFormat';
+  if(/[\s\u0000-\u0020\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\uD800-\uDFFF\\<>"\x60]/u.test(url))return 'urlChars';
+  try{
+    if(url.slice(url.indexOf('://')+3).split(/[/?#]/,1)[0].includes('@'))return 'credentials';
+    const parsed=new URL(url);
+    if(parsed.username||parsed.password)return 'credentials';
+    if(!protocols.has(parsed.protocol))return 'scheme';
+    return parsed.hostname?null:'urlFormat';
+  }catch{return 'urlFormat';}
+}
+export function validURL(value){return urlProblem(value)===null?value.trim():null;}
+function excerpt(value){
+  const text=typeof value==='string'?value:value==null?'':typeof value==='object'?'[non-text value]':String(value);
+  return text.length>2000?text.slice(0,2000)+'…':text;
+}
+function reject(rejected,issues,record,code,source='',value=''){
+  rejected.push(record);issues.push({record,code,source:excerpt(source),value:excerpt(value)});
+}
+function formatError(code,record=null,source=''){
+  const error=new Error(code);error.code=code;error.record=record;error.source=excerpt(source);throw error;
 }
 export function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -40,18 +55,22 @@ export function decodeHTML(value) {
     return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : '\ufffd';
   });
 }
-function entry(url, title, folder = []) {
-  const clean = validURL(url);
-  if (!clean || (title != null && typeof title !== 'string')) return null;
-  if (!Array.isArray(folder) || folder.length>100 || folder.some(x=>typeof x!=='string')) return null;
-  // Avoid silent replacement of NUL or unpaired UTF-16 surrogates during export.
+function entryProblem(url,title,folder=[]){
+  const reason=urlProblem(url);if(reason)return reason;
   const invalidText=/[\u0000\uD800-\uDFFF]/u;
-  if ((typeof title==='string'&&invalidText.test(title))||folder.some(x=>invalidText.test(x))) return null;
-  return {url:clean, title:typeof title === 'string' && title.trim() ? title.trim() : clean,
-    folder:folder.filter(x=>x.trim()).map(x=>x.trim())};
+  if(title!=null&&(typeof title!=='string'||invalidText.test(title)))return 'invalidTitle';
+  if(!Array.isArray(folder))return 'invalidFolder';
+  if(folder.length>100)return 'folderDepth';
+  if(folder.some(x=>typeof x!=='string'||invalidText.test(x)))return 'invalidFolder';
+  return null;
+}
+function entry(url,title,folder=[]){
+  if(entryProblem(url,title,folder))return null;
+  const clean=url.trim();
+  return {url:clean,title:typeof title==='string'&&title.trim()?title.trim():clean,folder:folder.filter(x=>x.trim()).map(x=>x.trim())};
 }
 export function parseText(input, extract = false) {
-  const entries = [], rejected = [];
+  const entries = [], rejected = [], issues=[];
   const source=String(input).replace(/^\uFEFF/,'');
   let i=0,lineNumber=0;
   while(i<source.length){
@@ -65,10 +84,10 @@ export function parseText(input, extract = false) {
     const exact=tab<0?entry(line):entry(line.slice(0,tab),line.slice(tab+1));
     if(exact){entries.push(exact);continue;}
     // Do not recover a URL while silently discarding an invalid explicit title.
-    if(tab>=0&&validURL(line.slice(0,tab))){rejected.push(lineNumber);continue;}
+    if(tab>=0&&validURL(line.slice(0,tab))){reject(rejected,issues,lineNumber,'invalidTitle',line,line.slice(0,tab));continue;}
     if (extract) {
       const matches=line.matchAll(/(?:https?|ftp):\/\/[^\s<>"']*/gi);
-      let count=0,invalid=false;
+      let count=0,invalid=false,firstBad='',firstReason='urlFormat',badCount=0;
       for (const [match] of matches) {
         let tail=match.length;
         while(tail&&'.,;!?'.includes(match[tail-1]))tail--;
@@ -81,12 +100,12 @@ export function parseText(input, extract = false) {
         let end=url.length;
         while(end&&balance[url[end-1]]>0){balance[url[end-1]]--;end--;}
         url=url.slice(0,end);
-        const item=entry(url); if(item){countRecord(entries,rejected);entries.push(item);count++;}else invalid=true;
+        const item=entry(url); if(item){countRecord(entries,rejected);entries.push(item);count++;}else {if(!invalid){firstBad=url;firstReason=urlProblem(url)||'urlFormat';}invalid=true;badCount++;}
       }
-      if(!count||invalid){countRecord(entries,rejected);rejected.push(lineNumber);}
-    } else rejected.push(lineNumber);
+      if(!count||invalid){countRecord(entries,rejected);reject(rejected,issues,lineNumber,invalid?firstReason:'noURL',line,firstBad);if(badCount>1)issues.at(-1).additional=badCount-1;}
+    } else {const url=tab<0?line:line.slice(0,tab);reject(rejected,issues,lineNumber,entryProblem(url,tab<0?undefined:line.slice(tab+1))||'urlFormat',line,url);}
   }
-  return {entries,rejected};
+  return {entries,rejected,issues};
 }
 // Find the end of a tag without treating quoted markup as another tag.
 function tagEnd(s,start){
@@ -113,7 +132,7 @@ function* htmlTokens(s){
     const j=tagEnd(s,i+1);
     if(j===s.length||s[j]==='<'){
       // Report a truncated anchor opening instead of silently losing a record.
-      if(/^<\s*a(?=[\s/>]|$)/i.test(s.slice(i,j)))yield null;
+      if(/^<\s*a(?=[\s/>]|$)/i.test(s.slice(i,j)))yield {truncated:s.slice(i,j)};
       if(j===s.length)break;
       i=j;continue;
     }
@@ -135,14 +154,14 @@ function* htmlTokens(s){
 }
 // Parse the Netscape bookmark format without executing or loading input HTML.
 export function parseHTML(input) {
-  const entries=[], rejected=[], stack=[], folders=[];
+  const entries=[], rejected=[], issues=[], stack=[], folders=[];
   let folderChars=0,expanded=0;
   let pending=null, capture=null, rawTag=null, templateDepth=0;
-  function rejectCapture(){if(capture?.name==='a'){countRecord(entries,rejected);rejected.push(entries.length+rejected.length+1);}capture=null;}
+  function rejectCapture(){if(capture?.name==='a'){countRecord(entries,rejected);reject(rejected,issues,entries.length+rejected.length+1,'unclosedAnchor',capture.text,capture.url);}capture=null;}
   const tokens=htmlTokens(String(input));
   for(const token of tokens){
-    if(token===null){
-      if(!rawTag&&!templateDepth){rejectCapture();countRecord(entries,rejected);rejected.push(entries.length+rejected.length+1);}
+    if(typeof token!=='string'){
+      if(!rawTag&&!templateDepth){rejectCapture();countRecord(entries,rejected);reject(rejected,issues,entries.length+rejected.length+1,'truncatedAnchor',token.truncated);}
       continue;
     }
     if(token.startsWith('<!--')) continue;
@@ -173,7 +192,7 @@ export function parseHTML(input) {
             expanded+=folderChars+item.url.length+item.title.length+folders.length*8+32;
             if(expanded>32*1024*1024){const error=new Error('Expanded bookmark data exceeds 32 MiB');error.code='EXPANSION_LIMIT';throw error;}
             entries.push(item);
-          }else rejected.push(entries.length+rejected.length+1);
+          }else reject(rejected,issues,entries.length+rejected.length+1,entryProblem(capture.url,title,folders)||'urlFormat',title,capture.url);
         }
         capture=null;
       }
@@ -187,54 +206,54 @@ export function parseHTML(input) {
     else if(name==='dt'&&!closing){pending=null;rejectCapture();}
   }
   rejectCapture();
-  return {entries,rejected};
+  return {entries,rejected,issues};
 }
 export function parseJSON(input) {
-  const data=JSON.parse(String(input).replace(/^\uFEFF/,''));
-  if(!Array.isArray(data))throw new Error('Expected a JSON array');
+  let data;try{data=JSON.parse(String(input).replace(/^\uFEFF/,''));}catch{formatError('jsonSyntax');}
+  if(!Array.isArray(data))formatError('jsonArray');
   if(data.length>MAX_RECORDS)limit('Input exceeds 100,000 records');
-  const entries=[],rejected=[];
+  const entries=[],rejected=[],issues=[];
   data.forEach((value,i)=>{
-    const item=typeof value==='string'?entry(value):value&&typeof value==='object'?entry(value.url,value.title,value.folder):null;
-    if(item)entries.push(item);else rejected.push(i+1);
+    const object=value&&typeof value==='object'&&!Array.isArray(value);
+    const url=typeof value==='string'?value:object?value.url:undefined;
+    const item=entry(url,object?value.title:undefined,object?value.folder:undefined);
+    if(item)entries.push(item);else reject(rejected,issues,i+1,typeof value==='string'||object?entryProblem(url,object?value.title:undefined,object?value.folder:undefined):'jsonRecord',object?(typeof value.title==='string'?value.title:''):typeof value==='string'?value:String(value),url);
   });
-  return {entries,rejected};
+  return {entries,rejected,issues};
 }
 export function csvRows(input) {
   const s=String(input).replace(/^\uFEFF/,''); const rows=[];
-  let row=[],field='',quoted=false,closed=false,cells=0;
+  let row=[],field='',quoted=false,closed=false,cells=0,rowStart=0;
   function endField(){if(++cells>MAX_CSV_CELLS||row.length>=128)limit('CSV exceeds cell or column limit');row.push(field);field='';closed=false;}
   function endRow(){if(rows.length>=MAX_RECORDS+1)limit('CSV exceeds 100,000 records');endField();rows.push(row);row=[];}
   for(let i=0;i<s.length;i++){
     const c=s[i];
     if(quoted){if(c==='"'){if(s[i+1]==='"'){field+='"';i++;}else{quoted=false;closed=true;}}else field+=c;continue;}
     if(c===','){endField();continue;}
-    if(c==='\r'||c==='\n'){if(c==='\r'&&s[i+1]==='\n')i++;endRow();continue;}
-    if(closed)throw new Error('Invalid CSV quoting');
-    if(c==='"'){if(field)throw new Error('Invalid CSV quoting');quoted=true;}else field+=c;
+    if(c==='\r'||c==='\n'){if(c==='\r'&&s[i+1]==='\n')i++;endRow();rowStart=i+1;continue;}
+    if(closed)formatError('csvQuote',rows.length+1,s.slice(rowStart,i+1));
+    if(c==='"'){if(field)formatError('csvQuote',rows.length+1,s.slice(rowStart,i+1));quoted=true;}else field+=c;
   }
-  if(quoted)throw new Error('Unclosed CSV quote');
+  if(quoted)formatError('csvQuote',rows.length+1,s.slice(rowStart));
   if(field||row.length||closed)endRow();
   return rows;
 }
 export function parseCSV(input) {
   const rows=csvRows(input).map((row,i)=>({row,index:i+1})).filter(({row})=>row.some(x=>x.trim()));
-  if(!rows.length)return {entries:[],rejected:[]};
-  const header=rows.shift().row.map(x=>x.trim().toLowerCase()), u=header.indexOf('url'), t=header.indexOf('title'), f=header.indexOf('folder');
-  if(new Set(header).size!==header.length)throw new Error('Duplicate CSV columns');
-  if(u<0)throw new Error('CSV needs a url column');
-  const entries=[],rejected=[];
+  if(!rows.length)return {entries:[],rejected:[],issues:[]};
+  const head=rows.shift(),header=head.row.map(x=>x.trim().toLowerCase()), u=header.indexOf('url'), t=header.indexOf('title'), f=header.indexOf('folder');
+  if(new Set(header).size!==header.length)formatError('csvDuplicate',head.index,head.row.join(', '));
+  if(u<0)formatError('csvHeader',head.index,head.row.join(', '));
+  const entries=[],rejected=[],issues=[];
   rows.forEach(({row,index})=>{
-    try{
-      if(row.length!==header.length)throw new Error('Invalid column count');
-      const folder=f>=0&&row[f]?JSON.parse(row[f]):[];
-      if(!Array.isArray(folder))throw new Error('Invalid folder');
-      const item=entry(row[u],row[t],folder);
-      if(!item)throw new Error('Invalid URL');
-      entries.push(item);
-    }catch{rejected.push(index);}
+    let code=null,folder=[];
+    if(row.length!==header.length)code='csvColumns';
+    else if(f>=0&&row[f]){try{folder=JSON.parse(row[f]);}catch{code='csvFolder';}}
+    if(!code)code=entryProblem(row[u],row[t],folder);
+    if(code){reject(rejected,issues,index,code,row.map(excerpt).join(' | '),row[u]);return;}
+    entries.push(entry(row[u],row[t],folder));
   });
-  return {entries,rejected};
+  return {entries,rejected,issues};
 }
 export function parse(input,format='text',options={}) {
   if(typeof input!=='string')throw new TypeError('Expected text input');
@@ -255,11 +274,41 @@ export function vkFolder(url) {
     return match?'vk '+match[1]:null;
   }catch{return null;}
 }
-export function transform(entries,{dedupe=false,sort=false,group='none'}={}) {
+// Remove only UTM query keys, preserving raw encoding of other parameters.
+export function stripUTM(url){
+  if(!/^https?:\/\//i.test(url))return url;
+  const hash=url.indexOf('#'),end=hash<0?url.length:hash,start=url.indexOf('?');
+  if(start<0||start>=end)return url;
+  const parts=url.slice(start+1,end).split('&');
+  const kept=parts.filter(part=>{
+    const raw=part.split('=',1)[0];let key;
+    try{key=decodeURIComponent(raw.replace(/\+/g,' '));}catch{return true;}
+    return !/^utm_/i.test(key);
+  });
+  if(kept.length===parts.length)return url;
+  return url.slice(0,start)+(kept.some(Boolean)?'?'+kept.join('&'):'')+url.slice(end);
+}
+export function buildPreviewTree(entries){
+  const root={items:[],folders:new Map(),count:0};
+  for(const entry of entries){
+    let node=root;node.count++;
+    for(const name of entry.folder){
+      if(!node.folders.has(name)){
+        const folder={kind:'folder',name,items:[],folders:new Map(),count:0};
+        node.folders.set(name,folder);node.items.push(folder);
+      }
+      node=node.folders.get(name);node.count++;
+    }
+    node.items.push({kind:'bookmark',entry});
+  }
+  return root;
+}
+export function transform(entries,{dedupe=false,sort=false,group='none',stripUtm=false}={}) {
   if(!['none','domain','vk'].includes(group))throw new Error('Unknown grouping');
-  const seen=new Set(), result=[];let duplicates=0;
+  const seen=new Set(), result=[];let duplicates=0,cleaned=0;
   for(const value of entries){
     const item=entry(value?.url,value?.title,value?.folder); if(!item)continue;
+    if(stripUtm){const url=stripUTM(item.url);if(url!==item.url){if(item.title===item.url)item.title=url;item.url=url;cleaned++;}}
     const parsed=new URL(item.url);
     if(group==='domain')item.folder=[parsed.hostname.toLowerCase()];
     if(group==='vk')item.folder=[vkFolder(item.url)||'Other'];
@@ -278,7 +327,7 @@ export function transform(entries,{dedupe=false,sort=false,group='none'}={}) {
     }
     return a.folder.length-b.folder.length||a.title.localeCompare(b.title)||a.url.localeCompare(b.url);
   });
-  return {entries:result,duplicates};
+  return {entries:result,duplicates,cleaned};
 }
 export function toHTML(entries,{title='Bookmarks',timestamp=Math.floor(Date.now()/1000)}={}) {
   const root={items:[],folders:new Map()};

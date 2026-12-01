@@ -40,6 +40,7 @@
         <select id="to"><option value="html" data-i="html">Bookmarks HTML</option><option value="text" data-i="text">Plain text</option><option value="csv">CSV</option><option value="json">JSON</option></select>
         <div class="options">
           <label><input type="checkbox" id="dedupe" checked> <span data-i="dedupe">Remove duplicates within folders</span></label>
+          <label><input type="checkbox" id="stripUtm"> <span data-i="stripUtm">Remove UTM tracking parameters</span></label>
           <label><input type="checkbox" id="sort"> <span data-i="sort">Sort alphabetically</span></label>
           <label><input type="checkbox" id="strict"> <span data-i="strict">Require all records to be valid</span></label>
           <label id="extractRow"><input type="checkbox" id="extract"> <span data-i="extract">Extract URLs from text</span></label>
@@ -55,6 +56,12 @@
         <div id="empty" class="empty"><span class="empty-icon" aria-hidden="true">◇</span><span data-i="empty">Add some links to see your bookmarks here.</span></div>
         <ul id="results" class="results" aria-busy="false" hidden></ul>
         <p id="more" class="muted" hidden></p>
+        <div class="page-nav" id="previewNav" hidden><button type="button" id="previewPrev" data-i="prev">Previous</button><span class="muted" id="previewRange" role="status"></span><button type="button" id="previewNext" data-i="next">Next</button></div>
+      </section>
+      <section class="panel issue-panel" id="issuePanel" hidden aria-labelledby="issueHeading">
+        <div class="panel-head"><div><h2 id="issueHeading" data-i="issues">Input problems</h2></div><span class="muted" id="issueCount" role="status"></span></div>
+        <ul class="issue-list" id="issueList"></ul>
+        <div class="page-nav" id="issueNav" hidden><button type="button" id="issuePrev" data-i="prev">Previous</button><span class="muted" id="issueRange" role="status"></span><button type="button" id="issueNext" data-i="next">Next</button></div>
       </section>
     </section>
     <footer><span><span class="privacy-dot" aria-hidden="true"></span> <span data-i="privacy">Your data stays in your browser.</span></span><a href="https://github.com/lgg/plain-text-to-bookmarks" data-i="source">Source code · MIT</a></footer>
