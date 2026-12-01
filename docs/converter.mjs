@@ -88,6 +88,17 @@ export function parseText(input, extract = false) {
   }
   return {entries,rejected};
 }
+// Find the end of a tag without treating quoted markup as another tag.
+function tagEnd(s,start){
+  let j=start,quote='';
+  for(;j<s.length;j++){
+    const ch=s[j];
+    if(quote){if(ch===quote)quote='';}
+    else if(ch==='"'||ch==="'")quote=ch;
+    else if(ch==='>'||ch==='<')break;
+  }
+  return j;
+}
 // Scan once; never instantiate a DOM or execute/load imported markup.
 function* htmlTokens(s){
   let i=0;
@@ -99,21 +110,22 @@ function* htmlTokens(s){
     if(s.startsWith('<!--',i)){
       const end=s.indexOf('-->',i+4);i=end<0?s.length:end+3;continue;
     }
-    let j=i+1,quote='';
-    for(;j<s.length;j++){
-      const ch=s[j];
-      if(quote){if(ch===quote)quote='';}
-      else if(ch==='"'||ch==="'")quote=ch;
-      else if(ch==='>'||ch==='<')break;
-    }
+    const j=tagEnd(s,i+1);
     if(j===s.length)break;
     if(s[j]==='<'){i=j;continue;}
     const token=s.slice(i,j+1);i=j+1;yield token;
-    const raw=token.match(/^<\s*(script|style|textarea|title|iframe|xmp|noembed|noframes|template|noscript)(?=[\s/>])/i);
+    if(/^<\s*plaintext(?=[\s/>])/i.test(token))break;
+    const raw=token.match(/^<\s*(script|style|textarea|title|iframe|xmp|noembed|noframes|noscript)(?=[\s/>])/i);
     if(raw){
-      const close=new RegExp('</\\s*'+raw[1]+'\\s*>','ig');close.lastIndex=i;
-      const match=close.exec(s);if(!match)break;
-      yield match[0];i=close.lastIndex;
+      const close=new RegExp('</\\s*'+raw[1]+'(?=[\\s/>])','ig');close.lastIndex=i;
+      let found=false,match;
+      while((match=close.exec(s))){
+        const end=tagEnd(s,close.lastIndex);
+        if(end===s.length)break;
+        if(s[end]==='<'){close.lastIndex=end;continue;}
+        yield s.slice(match.index,end+1);i=end+1;found=true;break;
+      }
+      if(!found)break;
     }
   }
 }
@@ -121,16 +133,18 @@ function* htmlTokens(s){
 export function parseHTML(input) {
   const entries=[], rejected=[], stack=[], folders=[];
   let folderChars=0,expanded=0;
-  let pending=null, capture=null, rawTag=null;
+  let pending=null, capture=null, rawTag=null, templateDepth=0;
   function rejectCapture(){if(capture?.name==='a'){countRecord(entries,rejected);rejected.push(entries.length+rejected.length+1);}capture=null;}
   const tokens=htmlTokens(String(input));
   for(const token of tokens){
     if(token.startsWith('<!--')) continue;
     const tag=token.match(/^<\s*(\/?)\s*([a-z][\w:-]*)(?=[\s/>])/i);
-    if(!tag){if(capture&&!rawTag)capture.text+=token;continue;}
+    if(!tag){if(capture&&!rawTag&&!templateDepth)capture.text+=token;continue;}
     const closing=!!tag[1], name=tag[2].toLowerCase();
     if(rawTag){if(closing&&name===rawTag)rawTag=null;continue;}
-    if(!closing&&['script','style','textarea','title','iframe','xmp','noembed','noframes','template','noscript'].includes(name)){rawTag=name;continue;}
+    if(!closing&&['script','style','textarea','title','iframe','xmp','noembed','noframes','noscript'].includes(name)){rawTag=name;continue;}
+    if(name==='template'){templateDepth=closing?Math.max(0,templateDepth-1):templateDepth+1;continue;}
+    if(templateDepth)continue;
     if(name==='h3'||name==='a'){
       if(!closing){
         rejectCapture();
